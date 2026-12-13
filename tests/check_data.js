@@ -68,17 +68,18 @@ for (const st of DATA.stages) {
     for (const s of [q.q, q.ex, ...(q.h || []), ...(q.ch || []), ...Object.values(q.w || {})]) ok(rubyOK(s), `${tag}：ふりがな・分数の 書き方が 正しい「${s}」`);
     if (q.t === 'n') {
       ok(/^\d+(\.\d+)?$/.test(q.a), `${tag}：数字入力の 答えは 数字だけ（${q.a}）`);
-      ok(!q.ch && !q.w, `${tag}：数字入力に 選択肢は いらない`);
-    } else {
-      ok(Array.isArray(q.ch) && q.ch.length === 4 && new Set(q.ch).size === 4, `${tag}：選択肢が 4つで かさならない`);
-      ok(q.ch.includes(q.a), `${tag}：答えが 選択肢の 中に ある`);
-      for (const k of Object.keys(q.w || {})) ok(q.ch.includes(k) && k !== q.a, `${tag}：まちがいヒント「${k}」は まちがいの 選択肢`);
+      ok((q.ch || []).every(c => /^\d+(\.\d+)?$/.test(c)), `${tag}：数字入力の 4択（たすけ用）は 数字だけ`);
     }
+    // 数字入力の 問題も、たすけで 4択・2択に なるので 選択肢を もつ
+    ok(Array.isArray(q.ch) && q.ch.length === 4 && new Set(q.ch).size === 4, `${tag}：選択肢が 4つで かさならない`);
+    ok((q.ch || []).includes(q.a), `${tag}：答えが 選択肢の 中に ある`);
+    ok(q.w && Object.keys(q.w).length >= 1, `${tag}：まちがいヒントが 1つ以上（2択の ときに のこす 選択肢）`);
+    for (const k of Object.keys(q.w || {})) ok((q.ch || []).includes(k) && k !== q.a, `${tag}：まちがいヒント「${k}」は まちがいの 選択肢`);
     if (q.calc) {
       let c; try { c = evalCalc(q.calc); } catch (e) { ok(false, `${tag}：calc が 計算できる（${e.message}）`); continue; }
       ok(same(c, q.chk !== undefined ? q.chk : q.a), `${tag}：答え ${q.chk || q.a} ＝ 検算 ${q.calc}（${c.s || (c.n + (c.d > 1n ? '/' + c.d : ''))}）`);
       // 4択：値として 正解と 等しい 選択肢が ほかに ない（例：[3/4] と [6/8] が 両方 ある、など）
-      if (q.t === 'c' && c.s === undefined) { const n = q.ch.filter(x => val(x) && eq(val(x), c)).length; ok(n === 1, `${tag}：正解と 同じ 値の 選択肢は 1つだけ（${n}）`); }
+      if (c.s === undefined) { const n = q.ch.filter(x => val(x) && eq(val(x), c)).length; ok(n === 1, `${tag}：正解と 同じ 値の 選択肢は 1つだけ（${n}）`); }
     } else manual.push(q.id);
   }
 }

@@ -173,6 +173,36 @@ h2{margin:.3em 0}
 .bt.tab .mon .me{font-size:72px}
 .bt.land .say{align-self:start}
 
+/* ハート・とくぎ・まほうの光 */
+.me-side{display:flex;flex-direction:column;align-items:center;gap:0}
+.hearts{font-size:15px;line-height:1;white-space:nowrap;display:flex;gap:1px}
+.hearts .lost{opacity:.6}
+.hearts .sh{margin-left:2px}
+.tools{display:flex;gap:6px;align-items:center}
+.btn.tool{width:64px;height:64px;min-width:64px;padding:0;flex-direction:column;gap:0;border-radius:16px;position:relative;overflow:hidden}
+.tool .ti{font-size:24px;line-height:1.1;position:relative;z-index:1}
+.tool .tl{font-size:11px;line-height:1.2;color:var(--sub);position:relative;z-index:1;white-space:nowrap}
+.tool .fill{position:absolute;left:0;bottom:0;height:100%;width:0;background:linear-gradient(#fff7c2,#ffe066);transition:width .25s linear;z-index:0}
+.btn.tool:disabled{opacity:1}
+.btn.tool:disabled .ti{filter:grayscale(.7);opacity:.6}
+#skill:disabled{opacity:.5}
+.tool.ready{animation:glow 1s ease-in-out infinite;opacity:1}
+.tool.ready .tl{color:#b35c00;font-weight:bold;font-size:13px}
+@keyframes glow{0%,100%{box-shadow:0 5px 0 rgba(40,60,100,.18),0 0 0 rgba(255,200,0,0)}50%{box-shadow:0 5px 0 rgba(40,60,100,.18),0 0 18px rgba(255,190,0,.95)}}
+.back2n{min-height:64px;font-size:17px;padding:0 10px;flex-direction:column;gap:0}
+.back2n .sub{font-size:12px;color:var(--sub);font-weight:normal}
+.disp .rv{color:#b7bfd3;letter-spacing:.12em}
+.stars{font-size:34px;color:#f2a900;letter-spacing:.1em;line-height:1.2}
+.card .st{color:#f2a900;letter-spacing:.05em}
+.hero.shake{animation:shake .4s}
+.short .scene{min-height:68px}
+.short .hearts{font-size:12px}
+@media (max-width:400px){ .gname{display:none} .gauge{width:84px} .mon .me{font-size:44px} }
+.bt.tab .btn.tool{width:84px;height:84px}
+.bt.tab .tool .ti{font-size:32px}
+.bt.tab .tool .tl{font-size:14px}
+.bt.tab .hearts{font-size:22px}
+
 /* ---------- なかま・つよさ ---------- */
 .zk{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .zk-card{min-height:104px;border:0;border-radius:18px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px;font-weight:bold;box-shadow:0 4px 0 rgba(40,60,100,.12);padding:6px}
@@ -320,7 +350,8 @@ function renderNewHero(a){
   const draw = () => {
     $app.innerHTML = `<div class="screen"><div class="topbar"><button class="btn icon" id="bk" aria-label="もどる">⬅️</button><div class="title">キャラを えらぼう</div>${soundBtn()}</div><div class="center">
       <div style="display:flex;align-items:center;gap:10px">${heroHTML({ hero, color }, 15)}<div class="bubble">${rb(DATA.heroes[hero].say)}</div></div>
-      <div class="cards">${Object.entries(DATA.heroes).map(([k, h]) => `<button class="card ${k===hero?"sel":""}" data-h="${k}"><span class="em">${h.em}</span><span>${rb(h.name)}<span class="meta">こうげき ${h.atk}・ぼうぎょ ${h.def}</span></span></button>`).join("")}</div>
+      <div class="cards">${Object.entries(DATA.heroes).map(([k, h]) => `<button class="card ${k===hero?"sel":""}" data-h="${k}"><span class="em">${h.em}</span><span>${rb(h.name)}<span class="meta">${h.start === "c" ? "はじめから 4択" : "入力で 答える"}・${h.wait > 1 ? "考える 時間 長め" : "考える 時間 ふつう"}<br>とくぎ ${h.skill.em} ${rb(h.skill.name)}</span></span></button>`).join("")}</div>
+      <div class="bubble" style="font-size:15px;line-height:1.6">${DATA.heroes[hero].skill.em} ${rb(DATA.heroes[hero].skill.name)}：${rb(DATA.heroes[hero].skill.say)}</div>
       <div class="colors">${COLORS.map(c => `<button data-c="${c}" class="${c===color?"on":""}" style="background:${c}" aria-label="いろ"></button>`).join("")}</div>
       <button class="btn primary" id="go" style="min-width:220px">この キャラで しゅっぱつ！</button>
     </div></div>`;
@@ -339,7 +370,7 @@ function greeting(p){
   const t = today(); let s;
   if (!p.lastDay) s = "ようこそ、ぼうけんしゃ！ まずは 「たたかう」から ステージを えらぼう。";
   else if (p.lastDay !== t) s = "また 会えたね！ きょうも いっしょに ぼうけんしよう。";
-  else s = ["まちがえても だいじょうぶ。ヒントを 出すよ。", "2問 つづけて 正かいすると コンボ こうげき！", "むずかしい 問題に 正かいすると {必殺技|ひっさつわざ}が 出るよ。", "なかまに なった モンスターは「なかま」で 見られるよ。"][Math.floor(Math.random()*4)];
+  else s = ["まちがえても だいじょうぶ。ヒントを 出すよ。", "2問 つづけて 正かいすると コンボ こうげき！", "むずかしい 問題に 正かいすると {必殺技|ひっさつわざ}が 出るよ。", "考えて いると 💡まほうの光が たまって、4択や 2択に できるよ。", "ハートを へらさずに クリアすると ★3つ！", "なかまに なった モンスターは「なかま」で 見られるよ。"][Math.floor(Math.random()*6)];
   p.lastDay = t; save(); return s;
 }
 function renderHome(){
@@ -383,7 +414,7 @@ function renderSelect(){
     html += `<h2 class="grade-h">${DATA.areas[g].em} ${g}年 ${rb(DATA.areas[g].name)}${g < p.grade ? "（ふくしゅう）" : ""}</h2><div class="cards">`;
     for (const st of DATA.stages.filter(s => s.grade === g)) {
       const on = p.battles[st.id];
-      html += `<button class="card" data-stage="${st.id}"><span class="em">${p.friends[st.id] ? st.monster.em : "❔"}</span><span>${rb(st.unit)}<span class="meta">${p.friends[st.id] ? st.monster.name + "と なかま" : on ? "とちゅうから" : "まだ 会って いない"}</span></span><span class="done">${p.cleared[st.id]?"✅":""}</span></button>`;
+      html += `<button class="card" data-stage="${st.id}"><span class="em">${p.friends[st.id] ? st.monster.em : "❔"}</span><span>${rb(st.unit)}<span class="meta">${p.friends[st.id] ? st.monster.name + "と なかま" : on ? "とちゅうから" : "まだ 会って いない"}</span></span><span class="done">${p.cleared[st.id] ? `<span class="st">${starHTML((p.stars || {})[st.id] || 1)}</span>` : ""}</span></button>`;
     }
     html += `</div>`;
   }
@@ -393,7 +424,10 @@ function renderSelect(){
 }
 
 // ---------- バトル ----------
-let ST = null, B = null, busy = false;
+// B（バトルの とちゅう）：order 出す じゅん、i いまの 番号、tries この問題で まちがえた 回数、ng まちがえた 選択肢、
+//   form いまの 形（n 入力／c4 4択／c2 2択）、perm 選択肢の ならび、off 消えた 選択肢、help たまった まほうの光（秒）、
+//   reveal せんしの 見ぬく、shield まほうの たて、skill のこりの とくぎ、hearts ハート、lost へった ハートの 合計、rests ひとやすみの 回数
+let ST = null, B = null, busy = false, rand = Math.random;
 // 答えの はんてい（4択：選んだ 文字が 答えと 同じ／入力：数として 等しい。0.30 と 0.3 は 同じ）
 function judge(q, input){
   if (q.t === "c") return input === q.a;
@@ -401,24 +435,45 @@ function judge(q, input){
   if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return false;
   return Number(s) === Number(q.a);
 }
+const skillMax = p => { const lv = levelOf(p.exp); return lv >= 10 ? 4 : lv >= 5 ? 3 : 2; };
+const helpWait = (p, q) => DATA.helpWait[q.grade] * DATA.heroes[p.hero].wait;
+const blockChance = p => Math.min(0.3, Math.max(0, (defOf(p) - 10) * 0.02));   // ぼうぎょ力で ときどき 反撃を ふせぐ
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function startForm(p, q){ return q.t === "n" && (DATA.heroes[p.hero].start === "n" || p.forceInput) ? "n" : "c4"; }
+// 問題を 出す ときの じゅんび（形・選択肢の ならび・まほうの光を リセット）
+function setupQ(){
+  const p = me(), q = curQ();
+  B.form = startForm(p, q); B.perm = shuffle([0,1,2,3]); B.off = []; B.ng = []; B.two = null; B.help = 0; B.reveal = false; B.tries = 0; B.input = "";
+}
 function renderBattle(stageId){
   const p = me(); ST = stageOf(stageId);
   B = p.battles[ST.id];
-  if (!B || !Array.isArray(B.order) || B.order.some(id => !QS[id])) {
-    B = p.battles[ST.id] = { order: ST.qs.map(q => q.id), i:0, tries:0, ng:[], solved:[], combo:0, exp:0, coins:0, lv0: levelOf(p.exp), input:"" };
-    save();
+  if (!B || !Array.isArray(B.order) || B.order.some(id => !QS[id]) || B.hearts === undefined) {
+    B = p.battles[ST.id] = { order: ST.qs.map(q => q.id), i:0, solved:[], combo:0, exp:0, coins:0, lv0: levelOf(p.exp),
+      hearts: DATA.hearts, lost:0, rests:0, shield:false, skill: skillMax(p) };
+    setupQ(); save();
   }
   busy = false;
+  const h = DATA.heroes[p.hero];
   $app.innerHTML = `<div class="screen battle">
     <div class="topbar">${back("select")}<div class="title">${rb(ST.unit)}<div class="dots" id="dots"></div></div>${soundBtn()}</div>
     <div class="bt" id="bt">
-      <div class="scene" id="scene">${heroHTML(p, 14)}<div class="mon" id="mon"><div class="me">${ST.monster.em}</div><div class="gauge"><i id="gauge"></i></div><div class="gname">${esc(ST.monster.name)}の まほう</div></div></div>
+      <div class="scene" id="scene">
+        <div class="me-side">${heroHTML(p, 14)}<div class="hearts" id="hearts"></div></div>
+        <div class="tools">
+          <button class="btn tool" id="skill" aria-label="とくぎ：${esc(h.skill.name)}"><span class="ti">${h.skill.em}</span><span class="tl" id="skilln"></span></button>
+          <button class="btn tool help" id="help" aria-label="まほうの光"><span class="ti">💡</span><span class="tl" id="helpl"></span><i class="fill" id="helpf"></i></button>
+        </div>
+        <div class="mon" id="mon"><div class="me">${ST.monster.em}</div><div class="gauge"><i id="gauge"></i></div><div class="gname">${esc(ST.monster.name)}の まほう</div></div>
+      </div>
       <div class="qcard" id="qcard"></div>
       <div class="bubble say" id="say"></div>
       <div class="ans" id="ans"></div>
     </div>
   </div>`;
   bindCommon($app);
+  document.getElementById("skill").addEventListener("click", useSkill);
+  document.getElementById("help").addEventListener("click", useHelp);
   layoutBattle();
   showQ(B.i > 0 || B.solved.length ? "つづきから はじめよう！" : `${ST.monster.em} ${ST.monster.name}が あらわれた！ 問題に 正かいして まほうを とこう！`);
 }
@@ -428,16 +483,65 @@ function drawStatus(){
   const left = ST.qs.length - B.solved.length;
   document.getElementById("gauge").style.width = (left / ST.qs.length * 100) + "%";
   document.getElementById("dots").innerHTML = ST.qs.map(q => `<i class="${B.solved.includes(q.id) ? "got" : (curQ() && curQ().id === q.id ? "now" : "")}"></i>`).join("");
+  document.getElementById("hearts").innerHTML = Array.from({ length: DATA.hearts }, (_, k) => `<span class="${k < B.hearts ? "" : "lost"}">${k < B.hearts ? "❤️" : "🤍"}</span>`).join("") + (B.shield ? `<span class="sh">🛡️</span>` : "");
+  drawTools();
 }
+// とくぎと まほうの光の ボタン
+function nextHelp(){ return B.form === "n" ? "c4" : B.form === "c4" ? "c2" : null; }
+function drawTools(){
+  const p = me(), q = curQ(), sk = document.getElementById("skill"), hb = document.getElementById("help"); if (!sk || !q) return;
+  document.getElementById("skilln").textContent = `のこり${B.skill}`;
+  sk.disabled = busy || B.skill <= 0 || !skillUsable(p, q);
+  const nx = nextHelp(), w = helpWait(p, q), pct = nx ? Math.min(1, B.help / w) : 0;
+  document.getElementById("helpf").style.width = (pct * 100) + "%";
+  document.getElementById("helpl").textContent = !nx ? "—" : pct >= 1 ? (nx === "c4" ? "4択に" : "2択に") : "ためちゅう";
+  hb.disabled = busy || !nx || pct < 1;
+  hb.classList.toggle("ready", !!nx && pct >= 1);
+}
+function skillUsable(p, q){
+  if (p.hero === "warrior") return B.form === "n" ? !B.reveal : liveChoices().length > 2;
+  if (p.hero === "mage") return !B.shield;
+  return B.form !== "c2";
+}
+const liveChoices = () => { let idx = B.perm.filter(k => !B.off.includes(k));
+  if (B.form === "c2") { if (!B.two) B.two = twoOf(curQ()); idx = idx.filter(k => B.two.includes(k)); } return idx; };
+// 2択で のこす：正解 ＋ いちばん 多い まちがい（w の 最初の もの。もう えらんだ ものは さける）
+function twoOf(q){
+  const a = q.ch.indexOf(q.a), cand = [...Object.keys(q.w || {}), ...q.ch].map(c => q.ch.indexOf(c)).filter(k => k !== a && !B.off.includes(k) && !B.ng.includes(q.ch[k]));
+  return [a, cand.length ? cand[0] : q.ch.findIndex((c, k) => k !== a)];
+}
+function setForm(f, line){
+  B.form = f; B.help = 0; B.input = ""; B.two = f === "c2" ? twoOf(curQ()) : null;
+  save(); showQ(line);
+}
+function useHelp(){
+  if (busy) return; const nx = nextHelp(); if (!nx) return;
+  SFX.up(); setForm(nx, nx === "c4" ? "💡 まほうの光で 4択に なったよ！" : "💡 まほうの光で 2択に なったよ！");
+}
+function useSkill(){
+  const p = me(), q = curQ(), h = DATA.heroes[p.hero];
+  if (busy || B.skill <= 0 || !skillUsable(p, q)) return;
+  B.skill--; SFX.up();
+  if (p.hero === "warrior") {
+    if (B.form === "n") { B.reveal = true; save(); drawDisp(); drawStatus(); say(`${h.skill.em} ${h.skill.name}！ 答えは「${revealOf(q)}」の 形だよ。`, "hint"); }
+    else { const live = liveChoices(), k = live.find(k => q.ch[k] !== q.a && B.ng.includes(q.ch[k])) ?? live.find(k => q.ch[k] !== q.a); B.off.push(k); save(); showQ(`${h.skill.em} ${h.skill.name}！ まちがいを 1つ けしたよ。`); }
+  } else if (p.hero === "mage") { B.shield = true; save(); drawStatus(); say(`${h.skill.em} ${h.skill.name}！ つぎの 反撃を ふせぐよ。`, "ok"); }
+  else setForm("c2", `${h.skill.em} ${h.skill.name}！ 答えを 2択に しぼったよ。`);
+}
+const revealOf = q => q.a[0] + q.a.slice(1).replace(/\d/g, "□");   // 例：496 → 4□□、3.22 → 3.□□
 function showQ(line){
   const q = curQ(); drawStatus();
   const retry = B.order.indexOf(q.id) !== B.i;   // 2回目（あとで もう一度 出た 問題）
-  document.getElementById("qcard").innerHTML = `<span class="lvl">${rb(["","きそ","ひょうじゅん","おうよう ★ {必殺技|ひっさつわざ} チャンス","ボス"][q.d])}${retry ? "・もう一度 チャレンジ" : ""}</span>${rb(q.q)}`;
+  const formName = { n:"", c4:"・4択", c2:"・2択" }[B.form];
+  document.getElementById("qcard").innerHTML = `<span class="lvl">${rb(["","きそ","ひょうじゅん","おうよう ★ {必殺技|ひっさつわざ} チャンス","ボス"][q.d])}${retry ? "・もう一度 チャレンジ" : ""}${formName}</span>${rb(q.q)}`;
   const ans = document.getElementById("ans");
-  if (q.t === "c") {
-    const long = q.ch.some(c => c.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replace(/\[[^\]]+\]/g, "□").length > 7);
-    ans.innerHTML = `<div class="choices ${long ? "long" : ""}">${q.ch.map((c, k) => `<button class="btn ${B.ng.includes(c) ? "ng" : ""}" data-ch="${k}" ${B.ng.includes(c) ? "disabled" : ""}>${ansHTML(q, c)}</button>`).join("")}</div>`;
+  if (B.form !== "n") {
+    const plain = c => c.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replace(/\[[^\]]+\]/g, "□");
+    const idx = liveChoices(), long = idx.some(k => plain(q.ch[k]).length > 7);
+    ans.innerHTML = `<div class="choices ${long ? "long" : ""}">${idx.map(k => { const c = q.ch[k], bad = B.ng.includes(c); return `<button class="btn ${bad ? "ng" : ""}" data-ch="${k}" ${bad ? "disabled" : ""}>${ansHTML(q, c)}</button>`; }).join("")}</div>`
+      + (q.t === "n" ? `<button class="btn back2n" id="ton">✏️ 入力で こたえる<span class="sub">（ごほうび 100%）</span></button>` : "");
     ans.querySelectorAll("[data-ch]").forEach(b => b.addEventListener("click", () => answer(q.ch[+b.dataset.ch], b)));
+    const t = document.getElementById("ton"); if (t) t.addEventListener("click", () => { if (busy) return; SFX.tap(); setForm("n", "✏️ 入力で こたえよう！"); });
   } else {
     ans.innerHTML = `<div class="disp" id="disp"></div><div class="pad">${["1","2","3","4","5","6","7","8","9","0"].map(k => `<button class="btn" data-k="${k}">${k}</button>`).join("")}<button class="btn" data-k=".">.</button><button class="btn del" data-k="del" aria-label="けす">⌫</button><button class="btn go" data-k="go">けってい</button></div>`;
     ans.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => key(b.dataset.k)));
@@ -447,7 +551,8 @@ function showQ(line){
   else say(B.tries ? "もう一度 考えて みよう。" : "わかったら 答えを えらぼう！");
   fitBattle();
 }
-function drawDisp(){ const q = curQ(), d = document.getElementById("disp"); if (d) d.innerHTML = `<span>${esc(B.input)}</span><span class="cur"></span>${q.u ? `<span class="u">${esc(q.u)}</span>` : ""}`; }
+function drawDisp(){ const q = curQ(), d = document.getElementById("disp"); if (!d) return;
+  d.innerHTML = `${!B.input && B.reveal ? `<span class="rv">${esc(revealOf(q))}</span>` : `<span>${esc(B.input)}</span>`}<span class="cur"></span>${q.u ? `<span class="u">${esc(q.u)}</span>` : ""}`; }
 function key(k){
   if (busy) return;
   if (k === "go") { if (!/\d/.test(B.input)) { say("数字を 入れてから「けってい」を おしてね。", "hint"); SFX.ng(); return; } return answer(B.input, document.getElementById("disp")); }
@@ -459,24 +564,31 @@ function key(k){
 }
 function record(q, ok){
   const p = me(), s = p.stats[q.id] || (p.stats[q.id] = { n:0, f:0, ok:0 });
-  p.log.push({ q:q.id, ok: ok ? 1 : 0, n: B.tries + 1, t: Date.now() });
+  p.log.push({ q:q.id, ok: ok ? 1 : 0, n: B.tries + 1, f: B.form, t: Date.now() });
   if (p.log.length > LOG_MAX) p.log.splice(0, p.log.length - LOG_MAX);
   return s;
+}
+// ごほうび：答えた 形で 割合が かわる（入力100%・4択70%・2択50%。4択の 問題は 4択100%・2択70%）。前に 正かいした 問題は 半分
+function rewardOf(q, form, half){
+  const r = DATA.reward[q.d], rate = DATA.formRate[q.t][form] || 1;
+  const f = v => { let x = Math.round(v * rate); return half ? Math.floor(x / 2) : x; };
+  return { exp: f(r.exp), coins: f(r.coins) };
 }
 function answer(input, el){
   if (busy) return;
   const p = me(), q = curQ();
   if (judge(q, input)) {
     const s = record(q, true);
-    const half = s.ok > 0;                     // 前に 正かいした 問題は けいけんち・コイン 半分
+    const half = s.ok > 0;
     const retry = B.order.indexOf(q.id) !== B.i;   // 解説を 見たあとの 2回目は「1回目で 正かい」に 数えない
-    s.n++; if (B.tries === 0 && !retry) s.f++; s.ok++;
-    const r = DATA.reward[q.d], ge = half ? Math.floor(r.exp / 2) : r.exp, gc = half ? Math.floor(r.coins / 2) : r.coins;
-    p.exp += ge; p.coins += gc; B.exp += ge; B.coins += gc;
+    s.n++; if (B.tries === 0 && !retry && B.form === startForm(p, q)) s.f++; s.ok++;
+    const g = rewardOf(q, B.form, half);
+    p.exp += g.exp; p.coins += g.coins; B.exp += g.exp; B.coins += g.coins;
     B.combo++;
     if (!B.solved.includes(q.id)) B.solved.push(q.id);
     const special = q.d >= 3, combo = B.combo >= 2;
-    B.i++; B.tries = 0; B.ng = []; B.input = "";
+    B.i++;
+    if (B.i < B.order.length) setupQ();
     save();
     if (el && el.classList) el.classList.add("good");
     SFX.ok();
@@ -486,58 +598,103 @@ function answer(input, el){
       showQ(`せいかい！ ${q.ex}`); say(`せいかい！ ${q.ex}`, "ok");
     });
   } else {
-    B.tries++; B.combo = 0;
+    B.tries++; B.combo = 0; B.miss = (B.miss || 0) + 1;
     SFX.ng();
     if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
-    const w = q.t === "c" && q.w && q.w[input] ? q.w[input] + "\n" : "";
-    if (q.t === "c" && !B.ng.includes(input)) B.ng.push(input);
-    if (q.t === "n") B.input = "";
+    const w = B.form !== "n" && q.w && q.w[input] ? q.w[input] + "\n" : (B.form === "n" && q.w && q.w[String(Number(input))] ? q.w[String(Number(input))] + "\n" : "");
+    if (B.form !== "n" && !B.ng.includes(input)) B.ng.push(input);
+    if (B.form === "n") B.input = "";
+    record(q, false);
     if (B.tries < 3) {
-      record(q, false); save();
-      if (q.t === "c" && el) { el.disabled = true; el.classList.add("ng"); }
-      if (q.t === "n") drawDisp();
+      save();
+      if (B.form !== "n" && el) { el.disabled = true; el.classList.add("ng"); }
+      if (B.form === "n") drawDisp();
       say(`${w}ヒント${B.tries}：${q.h[B.tries - 1]}`, "hint");
+      counter(() => {});
       return;
     }
     // 3回目：解説と 答えを 見せて、この 問題は バトルの 最後に もう一度 出す
-    const s = record(q, false); s.n++;
-    B.order.push(q.id); B.i++; B.tries = 0; B.ng = []; B.input = "";
+    p.stats[q.id].n++;
+    B.order.push(q.id); B.i++; setupQ();
     save();
-    showOverlay(`<h2>こう 考えよう</h2><div class="ansbox">こたえ：${ansHTML(q, q.a)}</div><p>${rb(q.ex)}</p><p style="font-size:16px;color:var(--sub)">この 問題は あとで もう一度 出るよ。<br>こんどは 正かいして こうげきしよう！</p>`,
-      [["わかった！", "primary", () => showQ("つぎの 問題だよ。")]]);
+    counter(() => showOverlay(`<h2>こう 考えよう</h2><div class="ansbox">こたえ：${ansHTML(q, q.a)}</div><p>${rb(q.ex)}</p><p style="font-size:16px;color:var(--sub)">この 問題は あとで もう一度 出るよ。<br>こんどは 正かいして こうげきしよう！</p>`,
+      [["わかった！", "primary", () => showQ("つぎの 問題だよ。")]]));
   }
+}
+// モンスターの 反撃：ハートが 1つ へる（たて・ぼうぎょで ふせぐ ことも ある）。0に なったら ひとやすみ して ぜんぶ もどる
+function counter(done){
+  const p = me();
+  let msg = "", hit = false;
+  if (B.shield) { B.shield = false; msg = "🛡️ まほうの たてで 反撃を ふせいだ！"; }
+  else if (rand() < blockChance(p)) msg = `🛡️ ぼうぎょ！ ${ST.monster.name}の 反撃を ふせいだ！`;
+  else { B.hearts--; B.lost++; hit = true; }
+  save();
+  busy = true; drawTools();
+  const scene = document.getElementById("scene"), hero = scene && scene.querySelector(".hero");
+  const fx = document.createElement("div"); fx.className = "fx"; fx.textContent = "💢";
+  const mr = document.getElementById("mon").getBoundingClientRect(), hr = hero.getBoundingClientRect();
+  fx.style.left = (mr.left) + "px"; fx.style.top = (mr.top + 10) + "px"; document.body.appendChild(fx);
+  requestAnimationFrame(() => requestAnimationFrame(() => { fx.style.left = (hr.left + hr.width / 2 - 22) + "px"; fx.style.top = (hr.top + 4) + "px"; }));
+  setTimeout(() => {
+    fx.remove(); if (screen !== "battle") return;
+    if (hit) { SFX.hit(); hero.classList.remove("shake"); void hero.offsetWidth; hero.classList.add("shake"); }
+    if (msg) { const b = document.createElement("div"); b.className = "banner"; b.textContent = msg.replace(/^🛡️ /, "🛡️"); scene.appendChild(b); setTimeout(() => b.remove(), 1100); }
+    drawStatus();
+  }, 450);
+  setTimeout(() => {
+    busy = false; if (screen !== "battle") return;
+    drawTools();
+    if (B.hearts <= 0) {
+      B.hearts = DATA.hearts; B.rests++; save();
+      showOverlay(`<div class="big">😴💤</div><h2>ひとやすみ</h2><p>ハートが なくなったので、ひとやすみ したよ。<br>ハートが ぜんぶ もどった！ つづきから がんばろう。</p>`, [["つづける", "primary", () => { drawStatus(); done(); }]]);
+    } else done();
+  }, 900);
 }
 // こうげきの 演出（ダメージの 数字は こうげき力で 大きく なる。問題の 数は かわらない）
 function attack(p, special, combo, done){
-  busy = true;
+  busy = true; drawTools();
   const scene = document.getElementById("scene"), mon = document.getElementById("mon");
   const hr = scene.querySelector(".hero").getBoundingClientRect(), mr = mon.querySelector(".me").getBoundingClientRect();
   const fx = document.createElement("div"); fx.className = "fx"; fx.textContent = special ? "🌟" : SHOT[p.hero];
   fx.style.left = (hr.right - 30) + "px"; fx.style.top = (hr.top + hr.height/2 - 22) + "px"; document.body.appendChild(fx);
   if (special || combo) { const b = document.createElement("div"); b.className = "banner"; b.textContent = special ? SPECIAL[p.hero] : `${B.combo}コンボ！`; scene.appendChild(b); setTimeout(() => b.remove(), 1100); }
   requestAnimationFrame(() => requestAnimationFrame(() => { fx.style.left = (mr.left + mr.width/2 - 22) + "px"; fx.style.top = (mr.top + mr.height/2 - 22) + "px"; fx.style.transform = "scale(1.4)"; }));
+  const strong = p.hero === "archer";   // ゆみつかいは コンボ・必殺技が 強い
   setTimeout(() => {
     fx.remove(); SFX.hit();
     mon.classList.remove("shake"); void mon.offsetWidth; mon.classList.add("shake");
     const d = document.createElement("div"); d.className = "dmg";
-    d.textContent = Math.round(atkOf(p) * (special ? 2 : 1) * (combo ? 1.5 : 1)) + (special ? "!!" : "");
+    d.textContent = Math.round(atkOf(p) * (special ? (strong ? 3 : 2) : 1) * (combo ? (strong ? 2 : 1.5) : 1)) + (special ? "!!" : "");
     mon.appendChild(d); setTimeout(() => d.remove(), 1000);
     drawStatus();
   }, 480);
-  setTimeout(() => { busy = false; if (screen === "battle") done(); }, 1100);
+  setTimeout(() => { busy = false; if (screen === "battle") { drawTools(); done(); } }, 1100);
 }
+// ★：ハートが 1つも へらず ＝ ★3、ひとやすみ なし ＝ ★2、クリア ＝ ★1（とくぎ・まほうの光を つかっても へらない）
+const starsOf = b => b.rests > 0 ? 1 : b.lost > 0 ? 2 : 3;
+const starHTML = n => "★".repeat(n) + "☆".repeat(3 - n);
 function clearStage(){
   const p = me(), first = !p.friends[ST.id];
+  const st = starsOf(B), bonus = st * 5;
   p.cleared[ST.id] = true; p.friends[ST.id] = true;
-  const got = { exp: B.exp, coins: B.coins }, lv0 = B.lv0, lv1 = levelOf(p.exp);
+  p.stars = p.stars || {}; const best = Math.max(p.stars[ST.id] || 0, st); const newBest = st > (p.stars[ST.id] || 0); p.stars[ST.id] = best;
+  p.coins += bonus;
+  const got = { exp: B.exp, coins: B.coins + bonus }, lv0 = B.lv0, lv1 = levelOf(p.exp);
   delete p.battles[ST.id]; B = null; save();
   const mon = document.getElementById("mon"); if (mon) mon.classList.add("free");
   SFX.clear();
-  const afterLv = () => { if (lv1 > lv0) { SFX.up(); showOverlay(`<div style="display:flex;justify-content:center">${heroHTML(p, 22)}</div><h2>レベルアップ！ Lv ${lv1}</h2><p>こうげき ${atkOf(p)}・ぼうぎょ ${defOf(p)} に なった！</p>`, [["やったね！","primary",() => go("select")]]); } else go("select"); };
-  showOverlay(`<div class="big">${ST.monster.em}💖</div><h2>まほうが とけた！</h2><p>${esc(ST.monster.name)}に かかっていた まほうが とけて、${first ? "なかまに なったよ！" : "また いっしょに あそんで くれたよ！"}</p><p>✨ けいけんち +${got.exp}　🪙 コイン +${got.coins}</p>`,
+  const afterLv = () => { if (lv1 > lv0) { SFX.up(); showOverlay(`<div style="display:flex;justify-content:center">${heroHTML(p, 22)}</div><h2>レベルアップ！ Lv ${lv1}</h2><p>こうげき ${atkOf(p)}・ぼうぎょ ${defOf(p)} に なった！</p>${skillMax(p) > 2 ? `<p>とくぎは 1バトル ${skillMax(p)}回 つかえるよ。</p>` : ""}`, [["やったね！","primary",() => go("select")]]); } else go("select"); };
+  showOverlay(`<div class="big">${ST.monster.em}💖</div><h2>まほうが とけた！</h2><div class="stars">${starHTML(st)}</div><p>${esc(ST.monster.name)}に かかっていた まほうが とけて、${first ? "なかまに なったよ！" : "また いっしょに あそんで くれたよ！"}</p>`
+    + `<p>✨ けいけんち +${got.exp}　🪙 コイン +${got.coins}<br><span style="font-size:15px;color:var(--sub)">（★ボーナス 🪙+${bonus}${newBest && !first ? "・★の 記録を こうしん！" : ""}）</span></p>${st < 3 ? `<p style="font-size:15px;color:var(--sub)">ハートを へらさずに クリアすると ★3つ！</p>` : ""}`,
     [["つぎへ", "primary", afterLv]]);
 }
-// 画面の 大きさで ならべ方と 文字の 大きさを きめる（はみ出さない ように）
+// まほうの光：考えて いる 時間で たまる（まどが 出ている 間・アプリを とじている 間は たまらない）。のこり時間は 見せない
+setInterval(() => {
+  if (screen !== "battle" || !B || busy || document.hidden || document.querySelector(".ov") || !nextHelp()) return;
+  const before = Math.floor(B.help); B.help += 0.25;
+  if (Math.floor(B.help) !== before && Math.floor(B.help) % 3 === 0) save();
+  drawTools();
+}, 250);
 function layoutBattle(){
   const bt = document.getElementById("bt"); if (!bt) return;
   const land = innerWidth > innerHeight * 1.15, short = land && innerHeight < 500;
@@ -583,7 +740,7 @@ function renderStatus(){
   const lv = levelOf(p.exp);
   $app.innerHTML = `<div class="screen"><div class="topbar">${back("home")}<div class="title">💪 つよさ</div>${soundBtn()}</div><div class="scroll">
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;margin:8px 0">${heroHTML(p, 20)}
-      <div class="stats" style="justify-content:flex-start"><span class="chip">${rb(DATA.heroes[p.hero].name)} Lv ${lv}</span><span class="chip">⚔️ こうげき ${atkOf(p)}</span><span class="chip">🛡️ ぼうぎょ ${defOf(p)}</span><span class="chip">✨ けいけんち ${p.exp}</span><span class="chip">🪙 コイン ${p.coins}</span></div></div>
+      <div class="stats" style="justify-content:flex-start"><span class="chip">${rb(DATA.heroes[p.hero].name)} Lv ${lv}</span><span class="chip">⚔️ こうげき ${atkOf(p)}</span><span class="chip">🛡️ ぼうぎょ ${defOf(p)}</span><span class="chip">✨ けいけんち ${p.exp}</span><span class="chip">🪙 コイン ${p.coins}</span><span class="chip">${DATA.heroes[p.hero].skill.em} ${rb(DATA.heroes[p.hero].skill.name)} ${skillMax(p)}回</span></div></div>
     <h2 class="grade-h">📒 1回目で 正かいした わりあい</h2>
     <table class="rec">${unitRows(p, [p.grade, ...[3,4,5].filter(g => g < p.grade)])}</table>
   </div></div>`;
@@ -609,12 +766,16 @@ function openParent(){
     <h3>ぼうけんしゃ ${S.cur+1} の 学年</h3>
     <div class="opt">${[3,4,5,6].map(g => `<button class="btn ${p.grade===g?"on":""}" data-pg="${g}">${g}年</button>`).join("")}</div>
     <p style="font-size:14px;color:var(--sub)">その学年と、下の学年（ふくしゅう）のステージが表示されます。</p>
+    <h3>問題の 出し方</h3>
+    <div class="opt"><button class="btn ${p.forceInput ? "on" : ""}" id="force">✏️ さいしょは 入力で 出す（まほうつかいも）</button></div>
+    <p style="font-size:14px;color:var(--sub)">まほうつかいは ふだん はじめから4択です。オンに すると、数字で答える問題は 入力から はじまります（考えると「まほうの光」で4択・2択に できます）。</p>
     <h3>単元ごとの 1回目の正解率</h3>
     <table class="rec">${unitRows(p, [3,4,5,6])}</table>
     <p style="font-size:14px;color:var(--sub)">回答の記録はこの端末の中だけに保存され、外部には送信しません。</p>
     <h3>データ</h3>
     <div class="opt"><button class="btn" id="del-me">🗑️ ぼうけんしゃ ${S.cur+1} を けす</button></div></div>`, [["とじる","primary",() => go(screen === "battle" ? "select" : screen === "home" ? "home" : screen)]]);
   ov.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { p.grade = +b.dataset.pg; save(); SFX.tap(); ov.querySelectorAll("[data-pg]").forEach(x => x.classList.toggle("on", x === b)); }));
+  ov.querySelector("#force").addEventListener("click", e => { p.forceInput = !p.forceInput; save(); SFX.tap(); e.currentTarget.classList.toggle("on", p.forceInput); });
   ov.querySelector("#del-me").addEventListener("click", () => {
     showOverlay(`<h2>ぼうけんしゃ ${S.cur+1} を けしますか？</h2><p>レベル・なかま・記録が きえます。もとに もどせません。</p>`, [["けす","primary",() => { S.players[S.cur] = null; S.cur = null; save(); go("slots"); }],["やめる","",() => openParent()]]);
   });
@@ -630,7 +791,8 @@ go("title");
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
-window.__sansu = { get S(){ return S; }, get B(){ return B; }, get ST(){ return ST; }, get busy(){ return busy; }, curQ: () => B && curQ(), judge, QS, levelOf, go };   // テスト用
+window.__sansu = { get S(){ return S; }, get B(){ return B; }, get ST(){ return ST; }, get busy(){ return busy; }, curQ: () => B && curQ(), judge, QS, levelOf, go,
+  setRand(f){ rand = f; }, addHelp(sec){ if (B) { B.help += sec; drawTools(); } }, rewardOf, starsOf, liveChoices: () => B && liveChoices() };   // テスト用
 })();
 </script>
 </body>

@@ -1,6 +1,6 @@
 // オフラインで開くための Service Worker（同じ場所のファイルだけを保存する。外部には通信しない）
 // index.html か data.js を更新したら、VERSION の数字を1つ上げると、端末側も新しい版に入れかわる
-const VERSION = "sansu-v1";
+const VERSION = "sansu-v2";
 const FILES = ["./", "./index.html", "./data.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

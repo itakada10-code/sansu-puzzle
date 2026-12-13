@@ -27,7 +27,7 @@ function serve() {
 
 async function tap(page, sel) { const l = page.locator(sel).first(); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(80); }
 const sayText = page => page.locator('#say').innerText();
-const cur = page => page.evaluate(() => { const q = window.__sansu.curQ(); return q ? { id: q.id, t: q.t, a: q.a, ch: q.ch, h: q.h, w: q.w || {}, d: q.d } : null; });
+const cur = page => page.evaluate(() => { const q = window.__sansu.curQ(), B = window.__sansu.B; return q ? { id: q.id, t: q.t, a: q.a, ch: q.ch, h: q.h, w: q.w || {}, d: q.d, form: B.form, hearts: B.hearts, skill: B.skill } : null; });
 const player = page => page.evaluate(() => { const S = window.__sansu.S; return JSON.parse(JSON.stringify(S.players[S.cur])); });
 async function waitIdle(page) { for (let i = 0; i < 40; i++) { if (!(await page.evaluate(() => window.__sansu.busy))) return; await page.waitForTimeout(60); } }
 // 数字キーで 入力して「けってい」
@@ -37,8 +37,11 @@ async function typeAns(page, s, useTap) {
 }
 // 4択で 文字が 同じ 選択肢を おす
 async function choose(page, q, text, useTap) { const k = q.ch.indexOf(text); useTap ? await tap(page, `[data-ch="${k}"]`) : await page.locator(`[data-ch="${k}"]`).click(); }
-async function answerRight(page, useTap) { const q = await cur(page); if (q.t === 'n') await typeAns(page, q.a, useTap); else await choose(page, q, q.a, useTap); await waitIdle(page); return q; }
-const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !== q.a);
+// いまの 形（入力／4択）に 合わせて 正しい 答えを 出す
+async function answerRight(page, useTap) { const q = await cur(page); if (q.form === 'n') await typeAns(page, q.a, useTap); else await choose(page, q, q.a, useTap); await waitIdle(page); return q; }
+const wrongOf = q => q.form === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !== q.a);
+async function wrong(page, q, v, useTap) { if (q.form === 'n') await typeAns(page, v, useTap); else await choose(page, q, v, useTap); await page.waitForTimeout(100); await waitIdle(page); }
+const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
 
 (async () => {
   const srv = await serve();
@@ -98,18 +101,26 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   ok((await sayText(page)).includes('キノコンが あらわれた'), 'モンスターが あらわれる');
   await page.screenshot({ path: `${SHOTS}/06_battle_input.png` });
 
-  // --- 1問目（数字入力）：3回 まちがえる → ヒント1 → ヒント2 → 解説。何も 減らない ---
+  // --- 1問目（数字入力）：3回 まちがえる → ヒント1 → ヒント2 → ひとやすみ → 解説 ---
+  await page.evaluate(() => window.__sansu.setRand(() => 1));   // ぼうぎょで ふせぐ ことが ない ように
   let q = await cur(page);
-  ok(q.id === 'g3-kake-1' && q.t === 'n', '1問目は 数字入力');
-  await typeAns(page, '68', true);
+  ok(q.id === 'g3-kake-1' && q.form === 'n' && q.hearts === 3, '1問目は 数字入力、ハートは 3つ');
+  ok(await page.locator('#hearts span:not(.lost)').count() === 3, 'ハートが 3つ 見える');
+  await typeAns(page, '68', true); await page.waitForTimeout(100);
   ok((await sayText(page)).includes('ヒント1') && (await sayText(page)).includes(q.h[0].slice(0, 6)), 'まちがえると ヒント1');
+  await waitIdle(page);
+  ok(await hearts(page) === 2, 'まちがえると モンスターの 反撃で ハートが 1つ へる');
   let pp = await player(page);
-  ok(pp.exp === 0 && pp.coins === 0, 'まちがえても けいけんち・コインは 減らない');
-  ok((await page.evaluate(() => document.getElementById('gauge').style.width)) === '100%', 'まちがえても モンスターは 回復しない／こちらに こうげきは ない');
+  ok(pp.exp === 0 && pp.coins === 0, 'まちがえても けいけんち・コインは へらない');
+  ok((await page.evaluate(() => document.getElementById('gauge').style.width)) === '100%', 'まちがえても モンスターは 回復しない');
   await page.screenshot({ path: `${SHOTS}/07_hint1.png` });
-  await typeAns(page, '70', true);
-  ok((await sayText(page)).includes('ヒント2'), '2回目は ヒント2');
-  await typeAns(page, '6.9', true);
+  await typeAns(page, '70', true); await waitIdle(page);
+  ok((await sayText(page)).includes('ヒント2') && await hearts(page) === 1, '2回目は ヒント2、ハートは のこり 1つ');
+  await typeAns(page, '6.9', true); await page.waitForTimeout(100); await waitIdle(page);
+  ok(await page.locator('.ov:has-text("ひとやすみ")').count() === 1, 'ハートが 0に なったら「ひとやすみ」（負けには ならない）');
+  await page.screenshot({ path: `${SHOTS}/07b_rest.png` });
+  await tap(page, '.ov .btn');
+  ok(await hearts(page) === 3, 'ひとやすみ したら ハートが ぜんぶ もどる');
   ok(await page.locator('.ov:has-text("こたえ")').count() === 1 && (await page.locator('.ov').innerText()).includes('69'), '3回目は 答えと 解説の まど');
   await page.screenshot({ path: `${SHOTS}/08_explain.png` });
   await tap(page, '.ov .btn');
@@ -117,8 +128,9 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   ok(q.id === 'g3-kake-2', '解説の あとは つぎの 問題へ');
 
   // --- 2問目（4択）：よくある 誤解の ヒント → 正解 ---
-  await choose(page, q, '8', true);
+  await choose(page, q, '8', true); await page.waitForTimeout(100);
   ok((await sayText(page)).includes(q.w['8']), '4択で まちがえると、選んだ 答えに 合わせた ヒント');
+  await waitIdle(page);
   ok(await page.locator('[data-ch="1"]').isDisabled(), 'まちがえた 選択肢は おせなく なる');
   await page.screenshot({ path: `${SHOTS}/09_choice_hint.png` });
   await choose(page, q, '0', true);
@@ -156,6 +168,7 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   ok((await cur(page)).id === 'g3-kake-1' && (await page.locator('#disp').innerText()).includes('6'), '再読み込みしても 同じ 問題・入力中の 数字から つづく');
   await tap(page, '[data-k="9"]'); await tap(page, '[data-k="go"]'); await waitIdle(page);
   ok(await page.locator('.ov:has-text("まほうが とけた")').count() === 1 && (await page.locator('.ov').innerText()).includes('なかまに なった'), '5問 ぜんぶ 正かいで「まほうが とけて なかまに なった」');
+  ok((await page.locator('.ov .stars').innerText()) === '★☆☆', 'ひとやすみ した ときは ★1つ');
   await page.screenshot({ path: `${SHOTS}/12_clear.png` });
   await tap(page, '.ov .btn');
   if (await page.locator('.ov:has-text("レベルアップ")').count()) { await page.screenshot({ path: `${SHOTS}/13_levelup.png` }); await tap(page, '.ov .btn'); }
@@ -163,7 +176,45 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   ok(pp.cleared['g3-kake'] && pp.friends['g3-kake'] && !pp.battles['g3-kake'], 'クリアと なかまが 記録される');
   ok(pp.stats['g3-kake-1'].n === 2 && pp.stats['g3-kake-1'].f === 0 && pp.stats['g3-kake-2'].f === 0 && pp.stats['g3-kake-3'].f === 1, '1回目で 正かいしたかを 問題ごとに 記録');
   ok(pp.log.length === 9 && pp.log.every(l => l.q && 't' in l), `回答の 記録が のこる（${pp.log.length}件）`);
-  ok(await page.locator('[data-stage="g3-kake"] .done:has-text("✅")').count() === 1, 'クリアした ステージに ✅');
+  ok(await page.locator('[data-stage="g3-kake"] .done:has-text("★☆☆")').count() === 1, 'ステージえらびに ★が 出る');
+
+  // ===== 1c. まほうの光（考える 時間で たまる）・ゆみつかいの しぼりこみ =====
+  console.log('\n[まほうの光・とくぎ]');
+  await tap(page, '[data-stage="g3-wari"]'); await page.waitForTimeout(200);
+  q = await cur(page);
+  ok(q.form === 'n' && await page.locator('#help').isDisabled(), 'さいしょは 入力。まほうの光は まだ つかえない');
+  ok(await page.locator('text=/のこり|秒/').count() <= 1 && !(await page.locator('#bt').innerText()).match(/\d+びょう|\d+秒/), '残り時間の 数字は 見せない');
+  const h0 = await page.evaluate(() => window.__sansu.B.help); await page.waitForTimeout(1300);
+  ok((await page.evaluate(() => window.__sansu.B.help)) - h0 >= 1, '考えて いる 間に まほうの光が たまる');
+  await page.evaluate(() => window.__sansu.addHelp(40));
+  ok(!(await page.locator('#help').isDisabled()) && (await page.locator('#help').innerText()).includes('4択に'), '3年は 40秒で まほうの光が たまり「4択に」が 光る');
+  await page.screenshot({ path: `${SHOTS}/17_help_ready.png` });
+  await tap(page, '#help');
+  q = await cur(page);
+  ok(q.form === 'c4' && await page.locator('.choices .btn').count() === 4 && await page.locator('#ton').count() === 1, '4択に なり、「入力で こたえる」ボタンも 出る');
+  await page.screenshot({ path: `${SHOTS}/18_help_c4.png` });
+  await page.evaluate(() => window.__sansu.addHelp(40)); await tap(page, '#help');
+  q = await cur(page);
+  const two = await page.locator('.choices .btn').allInnerTexts();
+  ok(q.form === 'c2' && two.length === 2 && two.some(t => t.trim() === q.a) && two.some(t => t.trim() === Object.keys(q.w)[0]), '2択は「正解」と「いちばん 多い まちがい」');
+  await page.screenshot({ path: `${SHOTS}/19_help_c2.png` });
+  let e1 = (await player(page)).exp; await answerRight(page, true);
+  ok((await player(page)).exp - e1 === 5, '2択で 正かいすると けいけんちは 50%（10 → 5）');
+  q = await cur(page);
+  ok(q.form === 'n' && (await page.evaluate(() => window.__sansu.B.help)) < 1, 'つぎの 問題は また 入力から、まほうの光も リセット');
+  ok(await page.locator('#skill').innerText().then(t => t.includes('2')), 'ゆみつかいの とくぎは 1バトル 2回');
+  await tap(page, '#skill');
+  q = await cur(page);
+  ok(q.form === 'c2' && q.skill === 1, 'ゆみつかい「しぼりこみ」：入力の 問題も すぐ 2択に なる');
+  await page.screenshot({ path: `${SHOTS}/20_archer_skill.png` });
+  await answerRight(page, true);
+  await tap(page, '#skill'); await answerRight(page, true);
+  q = await cur(page);
+  ok(q.skill === 0 && await page.locator('#skill').isDisabled(), 'とくぎを 使い切ると おせなく なる');
+  await answerRight(page, true); await answerRight(page, true);
+  ok(await page.locator('.ov:has-text("まほうが とけた")').count() === 1 && (await page.locator('.ov .stars').innerText()) === '★★★', 'ハートが へらずに クリア → ★3つ（とくぎ・まほうの光を 使っても へらない）');
+  await page.screenshot({ path: `${SHOTS}/21_clear_3stars.png` });
+  await tap(page, '.ov .btn'); if (await page.locator('.ov:has-text("レベルアップ")').count()) await tap(page, '.ov .btn');
 
   // ===== 2. 4学年 全24ステージを 通しで クリア（ぼうけんしゃ2・6年） =====
   console.log('\n[通しプレイ] 6年の ぼうけんしゃで 3〜6年の 全24ステージ');
@@ -172,10 +223,17 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   await tap(page, '[data-act="select"]');
   ok(await page.locator('.grade-h').count() === 4 && (await page.locator('.grade-h').first().innerText()).includes('6年'), '6年は 6年が 先頭、3〜5年も ふくしゅうで 出る');
   const allIds = await page.evaluate(() => DATA.stages.map(s => s.id));
+  let firstIsAns = 0, firstAll = 0, mageInputs = 0;
   for (const sid of allIds) {
     await page.locator(`[data-stage="${sid}"]`).click(); await page.waitForTimeout(100);
     let n = 0;
-    while (await page.evaluate(() => !!window.__sansu.B) && n < 12) { await answerRight(page, false); n++; }
+    while (await page.evaluate(() => !!window.__sansu.B) && n < 12) {
+      const q = await cur(page);
+      if (q.form === 'n') mageInputs++;
+      const first = (await page.locator('.choices .btn').first().innerText().catch(() => '')).trim();
+      if (first) { firstAll++; if (first === q.a || first.replace(/\s/g, '') === q.a.replace(/\s/g, '')) firstIsAns++; }
+      await answerRight(page, false); n++;
+    }
     const cleared = await page.locator('.ov:has-text("まほうが とけた")').count() === 1;
     ok(cleared && n === 5, `${sid}：5問 正かいで クリア`);
     await page.locator('.ov .btn').click(); await page.waitForTimeout(80);
@@ -183,8 +241,12 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   }
   pp = await player(page);
   ok(Object.keys(pp.friends).length === 24, `なかまが 24体 ぜんぶ そろう`);
-  const expect = await page.evaluate(() => DATA.stages.reduce((s, st) => s + st.qs.reduce((t, q) => t + DATA.reward[q.d].exp, 0), 0));
+  ok(mageInputs === 0, 'まほうつかいは はじめから 4択（入力の 画面が 出ない）');
+  ok(firstIsAns / firstAll < 0.45, `選択肢の ならびは 毎回 まぜる（いちばん 上が 正解だった 割合 ${Math.round(firstIsAns / firstAll * 100)}%）`);
+  // まほうつかいは 4択で 答えるので、入力の 問題は 70%、4択の 問題は 100%（ここでは 計算を テストの 中で べつに 行う）
+  const expect = await page.evaluate(() => DATA.stages.reduce((s, st) => s + st.qs.reduce((t, q) => t + Math.round(DATA.reward[q.d].exp * (q.t === 'n' ? 0.7 : 1)), 0), 0));
   ok(pp.exp === expect, `けいけんちの 合計が 正しい（${pp.exp}／${expect}）`);
+  ok(Object.values(pp.stars).every(v => v === 3) && Object.keys(pp.stars).length === 24, 'まちがえずに クリアした ステージは みんな ★3');
   await page.locator('[data-act="home"]').click();
   await page.locator('[data-act="friends"]').click();
   ok(await page.locator('.zk-card.unk').count() === 0, 'なかま図鑑に「？」が のこらない');
@@ -196,6 +258,22 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="select"]').click();
   await page.locator('[data-stage="g6-hi"]').click(); const e0 = (await player(page)).exp; await answerRight(page, false);
   ok((await player(page)).exp - e0 === 5, '一度 正かいした 問題は けいけんち 半分（ずっと 同じ 問題で かせがない）');
+  // まほうつかいの「まほうの たて」と、ぼうぎょ力
+  await page.evaluate(() => window.__sansu.setRand(() => 1));
+  q = await cur(page);
+  await page.locator('#skill').click(); await page.waitForTimeout(100);
+  ok(await page.locator('#hearts .sh').count() === 1, 'まほうつかい「まほうの たて」：たてが 出る');
+  await wrong(page, q, wrongOf(q), false);
+  ok(await hearts(page) === 3 && await page.locator('#hearts .sh').count() === 0, 'たてが 反撃を 1回 ふせぐ（ハートが へらない）');
+  await wrong(page, await cur(page), (await cur(page)).ch.filter(c => c !== q.a)[1], false);
+  ok(await hearts(page) === 2, 'たてが ないと ハートが へる');
+  await page.evaluate(() => window.__sansu.setRand(() => 0));
+  await wrong(page, await cur(page), (await cur(page)).ch.filter(c => c !== q.a)[2], false);
+  ok(await hearts(page) === 2, `ぼうぎょ力が 高いと ときどき 反撃を ふせぐ（Lv ${await page.evaluate(() => window.__sansu.levelOf(window.__sansu.S.players[1].exp))}）`);
+  await page.evaluate(() => window.__sansu.setRand(Math.random));
+  await page.screenshot({ path: `${SHOTS}/22_mage_shield.png` });
+  ok(await page.locator('.ov:has-text("こたえ")').count() === 1, '3回 まちがえたら 解説（まほうつかいでも 同じ）');
+  await page.locator('.ov .btn').click();
   await page.locator('[data-act="select"]').click();
   await page.locator('[data-act="home"]').click();
 
@@ -210,13 +288,33 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
   ok(await page.locator('.ov:has-text("おうちの人")').count() === 1, '2びょう 長おしで おうちの人メニュー');
   ok(await page.locator('.ov table.rec tr').count() === 24, 'おうちの人メニューに 全単元の 正かい率');
   await page.screenshot({ path: `${SHOTS}/16_parent.png` });
+  await page.locator('#force').click();
   await page.locator('[data-pg="4"]').click(); await page.locator('.ov .btn:has-text("とじる")').click();
   await page.locator('[data-act="select"]').click();
   ok(await page.locator('.grade-h').count() === 2, '学年を 4年に すると 4年と 3年だけ 出る');
+  await page.locator('[data-stage="g4-wari"]').click(); await page.waitForTimeout(150);
+  ok((await cur(page)).form === 'n' && await page.locator('#disp').count() === 1, 'おうちの人メニューで「さいしょは 入力」に すると、まほうつかいも 入力から');
+  await page.locator('[data-act="select"]').click();
+  // せんし：考える 時間が 長い・「見ぬく」
+  await page.locator('[data-act="home"]').click(); await page.locator('[data-act="slots"]').click();
+  await page.locator('[data-slot="2"]').click(); await page.locator('[data-g="4"]').click(); await page.locator('[data-h="warrior"]').click(); await page.locator('#go').click();
+  await page.locator('[data-act="select"]').click(); await page.locator('[data-stage="g4-wari"]').click(); await page.waitForTimeout(150);
+  await page.evaluate(() => window.__sansu.addHelp(40));
+  ok(await page.locator('#help').isDisabled(), 'せんしは まほうの光が たまるまで 長め（4年：35秒×1.5）');
+  await page.evaluate(() => window.__sansu.addHelp(13));
+  ok(!(await page.locator('#help').isDisabled()), 'せんしは 52.5秒で まほうの光が たまる');
+  await page.locator('#skill').click(); await page.waitForTimeout(100);
+  ok((await page.locator('#disp').innerText()).includes('2□'), 'せんし「見ぬく」：答えの さいしょの 1文字と けたの 数が 見える（21 → 2□）');
+  await page.screenshot({ path: `${SHOTS}/23_warrior_skill.png` });
+  await page.locator('#help').click();
+  q = await cur(page);
+  await page.locator('#skill').click(); await page.waitForTimeout(100);
+  ok(await page.locator('.choices .btn').count() === 3, 'せんし「見ぬく」：4択では まちがいを 1つ けす');
+  await page.locator('[data-act="select"]').click();
   // ぼうけんしゃ1 は べつの データ
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="slots"]').click(); await page.locator('[data-slot="0"]').click();
   pp = await player(page);
-  ok(Object.keys(pp.friends).length === 1 && pp.grade === 3, 'ぼうけんしゃ1 と 2 の データは まざらない');
+  ok(Object.keys(pp.friends).length === 2 && pp.grade === 3, 'ぼうけんしゃ1 と 2 の データは まざらない（1は 3年・なかま 2体）');
 
   // localStorage が つかえなくても 動く
   const ctxNoLS = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
@@ -254,13 +352,13 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
     ok(homeOut === 0, 'ホームの ボタンが 画面に おさまる');
     for (const qid of longest) {
       // その 問題から はじまる バトルを 用意する
-      await p.evaluate(id => { const S = window.__sansu.S, P = S.players[S.cur], st = window.__sansu.QS[id].stage; P.battles[st] = { order: [id], i: 0, tries: 0, ng: [], solved: [], combo: 0, exp: 0, coins: 0, lv0: 1, input: '' }; window.__sansu.go('battle', st); }, qid);
+      await p.evaluate(id => { const S = window.__sansu.S, P = S.players[S.cur], st = window.__sansu.QS[id].stage; P.battles[st] = { order: [id], i: 0, tries: 0, ng: [], solved: [], combo: 0, exp: 0, coins: 0, lv0: 1, input: '', hearts: 3, lost: 0, rests: 0, shield: false, skill: 2, form: window.__sansu.QS[id].t === 'n' ? 'n' : 'c4', perm: [0, 1, 2, 3], off: [], help: 0 }; window.__sansu.go('battle', st); }, qid);
       await p.waitForTimeout(250);
       const m = await p.evaluate(() => {
         const vw = innerWidth, vh = innerHeight, out = [];
-        const els = [...document.querySelectorAll('.qcard, #say, .scene, .choices .btn, .pad .btn, .disp, .topbar .btn')];
+        const els = [...document.querySelectorAll('.qcard, #say, .scene, .choices .btn, .pad .btn, .disp, .topbar .btn, .tool, #ton')];
         for (const el of els) { const r = el.getBoundingClientRect(); if (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1) out.push(el.className || el.id); }
-        const small = [...document.querySelectorAll('.choices .btn, .pad .btn, .topbar .btn')].map(b => b.getBoundingClientRect()).map(r => Math.round(Math.min(r.width, r.height)));
+        const small = [...document.querySelectorAll('.choices .btn, .pad .btn, .topbar .btn, .tool, #ton')].map(b => b.getBoundingClientRect()).map(r => Math.round(Math.min(r.width, r.height)));
         const box = s => document.querySelector(s) && document.querySelector(s).getBoundingClientRect();
         const inter = (x, y) => x && y && !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top);
         const parts = ['.scene', '.qcard', '#say', '#ans'].map(box);
@@ -277,6 +375,13 @@ const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !=
       await p.waitForTimeout(150);
       const out2 = await p.evaluate(() => [...document.querySelectorAll('.qcard, #say, .choices .btn, .pad .btn, .disp')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map(e => e.className || e.id));
       ok(out2.length === 0 && (await sayText(p)).includes('ヒント'), `${kind}：ヒントが 出ても はみ出さない${out2.length ? '：' + out2.join(',') : ''}`);
+      if (q.t === 'n') {   // まほうの光で 4択に した ときも（「入力で こたえる」ボタンつき）
+        await waitIdle(p); await p.evaluate(() => window.__sansu.addHelp(999)); await p.locator('#help').click(); await p.waitForTimeout(150);
+        const m3 = await p.evaluate(() => { const out = [...document.querySelectorAll('.qcard, #say, .choices .btn, #ton, .tool')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map(e => e.className || e.id);
+          const mn = Math.min(...[...document.querySelectorAll('.choices .btn, #ton, .tool')].map(b => { const r = b.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); })); return { out, mn }; });
+        ok(m3.out.length === 0 && m3.mn >= 64, `入力 → 4択に した 画面も はみ出さず 64px 以上（${m3.mn}px）${m3.out.length ? '：' + m3.out.join(',') : ''}`);
+        await p.screenshot({ path: `${SHOTS}/size_${slug}_input_to_choice.png` });
+      }
     }
     await ctx.close();
   }
