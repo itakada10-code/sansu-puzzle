@@ -1,0 +1,303 @@
+// 算数ワールドの 動作テスト
+//   使い方： cd sansu-puzzle && node tests/test.js
+//   （tests/shots/ に スクリーンショットを 保存する。数分 かかるので バックグラウンドで 実行してよい）
+const { chromium, devices } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const SHOTS = path.join(__dirname, 'shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+
+let pass = 0, fail = 0;
+const ok = (cond, msg) => { if (cond) { pass++; console.log('  ✔', msg); } else { fail++; console.log('  ✘', msg); } };
+
+function serve() {
+  return new Promise(res => {
+    const srv = http.createServer((req, r) => {
+      let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
+      const f = path.join(ROOT, p);
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+      r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+    }).listen(0, () => res(srv));
+  });
+}
+
+async function tap(page, sel) { const l = page.locator(sel).first(); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(80); }
+const sayText = page => page.locator('#say').innerText();
+const cur = page => page.evaluate(() => { const q = window.__sansu.curQ(); return q ? { id: q.id, t: q.t, a: q.a, ch: q.ch, h: q.h, w: q.w || {}, d: q.d } : null; });
+const player = page => page.evaluate(() => { const S = window.__sansu.S; return JSON.parse(JSON.stringify(S.players[S.cur])); });
+async function waitIdle(page) { for (let i = 0; i < 40; i++) { if (!(await page.evaluate(() => window.__sansu.busy))) return; await page.waitForTimeout(60); } }
+// 数字キーで 入力して「けってい」
+async function typeAns(page, s, useTap) {
+  for (const ch of s) { const sel = `[data-k="${ch}"]`; useTap ? await tap(page, sel) : await page.locator(sel).click(); }
+  useTap ? await tap(page, '[data-k="go"]') : await page.locator('[data-k="go"]').click();
+}
+// 4択で 文字が 同じ 選択肢を おす
+async function choose(page, q, text, useTap) { const k = q.ch.indexOf(text); useTap ? await tap(page, `[data-ch="${k}"]`) : await page.locator(`[data-ch="${k}"]`).click(); }
+async function answerRight(page, useTap) { const q = await cur(page); if (q.t === 'n') await typeAns(page, q.a, useTap); else await choose(page, q, q.a, useTap); await waitIdle(page); return q; }
+const wrongOf = q => q.t === 'n' ? String(Number(q.a) + 1) : q.ch.find(c => c !== q.a);
+
+(async () => {
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/index.html`;
+  const browser = await chromium.launch();
+  const external = [], errors = [];
+  const watch = p => { p.on('request', r => { if (!r.url().startsWith('http://127.0.0.1')) external.push(r.url()); }); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); };
+
+  // ===== 0. 正解の はんてい（全120問） =====
+  console.log('\n[はんてい] 全問の 正解・まちがいの はんてい');
+  {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' }); const p = await ctx.newPage(); watch(p);
+    await p.goto(base); await p.waitForTimeout(200);
+    const r = await p.evaluate(() => {
+      const { judge, QS } = window.__sansu, bad = [];
+      for (const q of Object.values(QS)) {
+        if (!judge(q, q.a)) bad.push(q.id + ':正解が ×');
+        if (q.t === 'c') { for (const c of q.ch) if (c !== q.a && judge(q, c)) bad.push(q.id + ':まちがいが ○ ' + c); }
+        else {
+          for (const w of [String(Number(q.a) + 1), String(Number(q.a) * 10), '', '.', q.a + '1']) if (w !== q.a && Number(w) !== Number(q.a) && judge(q, w)) bad.push(q.id + ':まちがいが ○ ' + w);
+          if (q.a.includes('.') && !judge(q, q.a + '0')) bad.push(q.id + ':末尾の 0 で ×');
+          if (!judge(q, '0' + q.a) ) bad.push(q.id + ':前の 0 で ×');
+        }
+      }
+      return { n: Object.keys(QS).length, bad };
+    });
+    ok(r.n === 120 && r.bad.length === 0, `全${r.n}問：正解は ○、まちがいの 選択肢・ちがう 数は ×、0.30 と 0.3 は 同じ あつかい${r.bad.length ? '：' + r.bad.join(' ') : ''}`);
+    await ctx.close();
+  }
+
+  // ===== 1. 携帯（縦）で はじめから =====
+  console.log('\n[携帯・縦] iPhone SE 第3世代（375×667）');
+  const phone = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
+  const page = await phone.newPage(); watch(page);
+  await page.goto(base); await page.waitForTimeout(300);
+  ok(await page.locator('text=算数ワールド').count() >= 1, 'タイトル画面が 出る');
+  await page.screenshot({ path: `${SHOTS}/01_title.png` });
+  await tap(page, '[data-act="slots"]');
+  ok(await page.locator('[data-slot]').count() === 3 && await page.locator('text=あたらしく はじめる').count() === 3, 'ぼうけんしゃの 枠が 3つ（名前の 入力は ない）');
+  ok(await page.locator('input').count() === 0, '文字を 入力する らんが ない（個人情報を 入れない）');
+  await tap(page, '[data-slot="0"]');
+  await page.screenshot({ path: `${SHOTS}/02_grade.png` });
+  await tap(page, '[data-g="3"]');
+  await tap(page, '[data-h="archer"]'); await tap(page, '[data-c="#93df78"]');
+  await page.screenshot({ path: `${SHOTS}/03_hero.png` });
+  await tap(page, '#go');
+  const p0 = await player(page);
+  ok(p0.grade === 3 && p0.hero === 'archer' && p0.color === '#93df78' && p0.exp === 0, '3年・ゆみつかい・みどりで はじまる');
+  ok(await page.locator('text=ようこそ').count() === 1, 'ホームに はじめての あいさつ');
+  await page.screenshot({ path: `${SHOTS}/04_home.png` });
+
+  await tap(page, '[data-act="select"]');
+  ok(await page.locator('.grade-h').count() === 1, '3年は 3年の ステージだけ 出る');
+  ok(await page.locator('[data-stage]').count() === 6, '3年の ステージは 6つ');
+  await page.screenshot({ path: `${SHOTS}/05_select.png` });
+  await tap(page, '[data-stage="g3-kake"]'); await page.waitForTimeout(200);
+  ok((await sayText(page)).includes('キノコンが あらわれた'), 'モンスターが あらわれる');
+  await page.screenshot({ path: `${SHOTS}/06_battle_input.png` });
+
+  // --- 1問目（数字入力）：3回 まちがえる → ヒント1 → ヒント2 → 解説。何も 減らない ---
+  let q = await cur(page);
+  ok(q.id === 'g3-kake-1' && q.t === 'n', '1問目は 数字入力');
+  await typeAns(page, '68', true);
+  ok((await sayText(page)).includes('ヒント1') && (await sayText(page)).includes(q.h[0].slice(0, 6)), 'まちがえると ヒント1');
+  let pp = await player(page);
+  ok(pp.exp === 0 && pp.coins === 0, 'まちがえても けいけんち・コインは 減らない');
+  ok((await page.evaluate(() => document.getElementById('gauge').style.width)) === '100%', 'まちがえても モンスターは 回復しない／こちらに こうげきは ない');
+  await page.screenshot({ path: `${SHOTS}/07_hint1.png` });
+  await typeAns(page, '70', true);
+  ok((await sayText(page)).includes('ヒント2'), '2回目は ヒント2');
+  await typeAns(page, '6.9', true);
+  ok(await page.locator('.ov:has-text("こたえ")').count() === 1 && (await page.locator('.ov').innerText()).includes('69'), '3回目は 答えと 解説の まど');
+  await page.screenshot({ path: `${SHOTS}/08_explain.png` });
+  await tap(page, '.ov .btn');
+  q = await cur(page);
+  ok(q.id === 'g3-kake-2', '解説の あとは つぎの 問題へ');
+
+  // --- 2問目（4択）：よくある 誤解の ヒント → 正解 ---
+  await choose(page, q, '8', true);
+  ok((await sayText(page)).includes(q.w['8']), '4択で まちがえると、選んだ 答えに 合わせた ヒント');
+  ok(await page.locator('[data-ch="1"]').isDisabled(), 'まちがえた 選択肢は おせなく なる');
+  await page.screenshot({ path: `${SHOTS}/09_choice_hint.png` });
+  await choose(page, q, '0', true);
+  await page.waitForTimeout(300);
+  ok((await sayText(page)).includes('せいかい'), '正かいすると ほめて、解説を 1行 出す');
+  await page.screenshot({ path: `${SHOTS}/10_attack.png` });
+  await waitIdle(page);
+  pp = await player(page);
+  ok(pp.exp === 10 && pp.coins === 5, `正かいで けいけんち +10・コイン +5（${pp.exp}・${pp.coins}）`);
+  ok((await page.evaluate(() => document.getElementById('gauge').style.width)) === '80%', 'まほうゲージが 5分の1 へる');
+
+  // --- 3・4問目で コンボ、5問目（応用）で 必殺技 ---
+  await answerRight(page, true);
+  q = await cur(page);
+  if (q.t === 'n') await typeAns(page, q.a, true); else await choose(page, q, q.a, true);
+  await page.waitForTimeout(250);
+  ok((await page.locator('.banner').innerText().catch(() => '')).includes('コンボ'), '2問 つづけて 正かいで コンボ');
+  await waitIdle(page);
+  q = await cur(page);
+  ok(q.d === 3, '5問目は 応用（必殺技 チャンス）');
+  await typeAns(page, q.a, true); await page.waitForTimeout(250);
+  ok((await page.locator('.banner').innerText().catch(() => '')).includes('ひっさつ'), '応用に 正かいで 必殺技');
+  await page.screenshot({ path: `${SHOTS}/11_special.png` });
+  await waitIdle(page);
+
+  // --- 再読み込みで つづきから ---
+  q = await cur(page);
+  ok(q.id === 'g3-kake-1', 'まちがえた 1問目が 最後に もう一度 出る');
+  ok(await page.locator('text=もう一度 チャレンジ').count() === 1, '「もう一度 チャレンジ」と 表示');
+  await tap(page, '[data-k="6"]');
+  await page.reload(); await page.waitForTimeout(300);
+  await tap(page, '[data-act="slots"]'); await tap(page, '[data-slot="0"]'); await tap(page, '[data-act="select"]');
+  ok(await page.locator('[data-stage="g3-kake"]:has-text("とちゅうから")').count() === 1, 'ステージえらびに「とちゅうから」');
+  await tap(page, '[data-stage="g3-kake"]'); await page.waitForTimeout(200);
+  ok((await cur(page)).id === 'g3-kake-1' && (await page.locator('#disp').innerText()).includes('6'), '再読み込みしても 同じ 問題・入力中の 数字から つづく');
+  await tap(page, '[data-k="9"]'); await tap(page, '[data-k="go"]'); await waitIdle(page);
+  ok(await page.locator('.ov:has-text("まほうが とけた")').count() === 1 && (await page.locator('.ov').innerText()).includes('なかまに なった'), '5問 ぜんぶ 正かいで「まほうが とけて なかまに なった」');
+  await page.screenshot({ path: `${SHOTS}/12_clear.png` });
+  await tap(page, '.ov .btn');
+  if (await page.locator('.ov:has-text("レベルアップ")').count()) { await page.screenshot({ path: `${SHOTS}/13_levelup.png` }); await tap(page, '.ov .btn'); }
+  pp = await player(page);
+  ok(pp.cleared['g3-kake'] && pp.friends['g3-kake'] && !pp.battles['g3-kake'], 'クリアと なかまが 記録される');
+  ok(pp.stats['g3-kake-1'].n === 2 && pp.stats['g3-kake-1'].f === 0 && pp.stats['g3-kake-2'].f === 0 && pp.stats['g3-kake-3'].f === 1, '1回目で 正かいしたかを 問題ごとに 記録');
+  ok(pp.log.length === 9 && pp.log.every(l => l.q && 't' in l), `回答の 記録が のこる（${pp.log.length}件）`);
+  ok(await page.locator('[data-stage="g3-kake"] .done:has-text("✅")').count() === 1, 'クリアした ステージに ✅');
+
+  // ===== 2. 4学年 全24ステージを 通しで クリア（ぼうけんしゃ2・6年） =====
+  console.log('\n[通しプレイ] 6年の ぼうけんしゃで 3〜6年の 全24ステージ');
+  await tap(page, '[data-act="home"]'); await tap(page, '[data-act="slots"]');
+  await tap(page, '[data-slot="1"]'); await tap(page, '[data-g="6"]'); await tap(page, '[data-h="mage"]'); await tap(page, '#go');
+  await tap(page, '[data-act="select"]');
+  ok(await page.locator('.grade-h').count() === 4 && (await page.locator('.grade-h').first().innerText()).includes('6年'), '6年は 6年が 先頭、3〜5年も ふくしゅうで 出る');
+  const allIds = await page.evaluate(() => DATA.stages.map(s => s.id));
+  for (const sid of allIds) {
+    await page.locator(`[data-stage="${sid}"]`).click(); await page.waitForTimeout(100);
+    let n = 0;
+    while (await page.evaluate(() => !!window.__sansu.B) && n < 12) { await answerRight(page, false); n++; }
+    const cleared = await page.locator('.ov:has-text("まほうが とけた")').count() === 1;
+    ok(cleared && n === 5, `${sid}：5問 正かいで クリア`);
+    await page.locator('.ov .btn').click(); await page.waitForTimeout(80);
+    if (await page.locator('.ov:has-text("レベルアップ")').count()) await page.locator('.ov .btn').click();
+  }
+  pp = await player(page);
+  ok(Object.keys(pp.friends).length === 24, `なかまが 24体 ぜんぶ そろう`);
+  const expect = await page.evaluate(() => DATA.stages.reduce((s, st) => s + st.qs.reduce((t, q) => t + DATA.reward[q.d].exp, 0), 0));
+  ok(pp.exp === expect, `けいけんちの 合計が 正しい（${pp.exp}／${expect}）`);
+  await page.locator('[data-act="home"]').click();
+  await page.locator('[data-act="friends"]').click();
+  ok(await page.locator('.zk-card.unk').count() === 0, 'なかま図鑑に「？」が のこらない');
+  await page.screenshot({ path: `${SHOTS}/14_friends.png` });
+  await page.locator('[data-act="home"]').click(); await page.locator('[data-act="status"]').click();
+  ok(await page.locator('table.rec tr').count() === 24, 'つよさ画面に 単元ごとの 正かい率（6年は 4学年 24単元）');
+  await page.screenshot({ path: `${SHOTS}/15_status.png` });
+  // もう一度 遊ぶと けいけんちは 半分
+  await page.locator('[data-act="home"]').click(); await page.locator('[data-act="select"]').click();
+  await page.locator('[data-stage="g6-hi"]').click(); const e0 = (await player(page)).exp; await answerRight(page, false);
+  ok((await player(page)).exp - e0 === 5, '一度 正かいした 問題は けいけんち 半分（ずっと 同じ 問題で かせがない）');
+  await page.locator('[data-act="select"]').click();
+  await page.locator('[data-act="home"]').click();
+
+  // おうちの人メニュー（長おし）
+  const cdp = await phone.newCDPSession(page);
+  const g = await page.locator('#gear').boundingBox();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x + 30, y: g.y + 30 }] });
+  await page.waitForTimeout(700);
+  ok(await page.locator('.ov:has-text("おうちの人")').count() === 0, 'おうちの人メニューは 短い おしでは 開かない');
+  await page.waitForTimeout(1500);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  ok(await page.locator('.ov:has-text("おうちの人")').count() === 1, '2びょう 長おしで おうちの人メニュー');
+  ok(await page.locator('.ov table.rec tr').count() === 24, 'おうちの人メニューに 全単元の 正かい率');
+  await page.screenshot({ path: `${SHOTS}/16_parent.png` });
+  await page.locator('[data-pg="4"]').click(); await page.locator('.ov .btn:has-text("とじる")').click();
+  await page.locator('[data-act="select"]').click();
+  ok(await page.locator('.grade-h').count() === 2, '学年を 4年に すると 4年と 3年だけ 出る');
+  // ぼうけんしゃ1 は べつの データ
+  await page.locator('[data-act="home"]').click(); await page.locator('[data-act="slots"]').click(); await page.locator('[data-slot="0"]').click();
+  pp = await player(page);
+  ok(Object.keys(pp.friends).length === 1 && pp.grade === 3, 'ぼうけんしゃ1 と 2 の データは まざらない');
+
+  // localStorage が つかえなくても 動く
+  const ctxNoLS = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
+  const pNoLS = await ctxNoLS.newPage();
+  await pNoLS.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
+  const errNoLS = []; pNoLS.on('pageerror', e => errNoLS.push(e.message));
+  await pNoLS.goto(base); await pNoLS.waitForTimeout(200);
+  await pNoLS.locator('[data-act="slots"]').click(); await pNoLS.locator('[data-slot="0"]').click(); await pNoLS.locator('[data-g="5"]').click(); await pNoLS.locator('#go').click();
+  await pNoLS.locator('[data-act="select"]').click(); await pNoLS.locator('[data-stage="g5-bunsu"]').click();
+  await answerRight(pNoLS, false);
+  ok(errNoLS.length === 0 && (await sayText(pNoLS)).includes('せいかい'), 'localStorage が つかえなくても エラーなく 遊べる');
+  await ctxNoLS.close();
+
+  // ===== 3. いろいろな 画面サイズ（いちばん 長い 問題で しらべる） =====
+  const sizes = [
+    ['iPhone SE3 縦', devices['iPhone SE (3rd gen)']], ['iPhone SE3 横', devices['iPhone SE (3rd gen) landscape']],
+    ['iPhone 15 縦', devices['iPhone 15']], ['iPhone 15 横', devices['iPhone 15 landscape']],
+    ['Galaxy S24 縦', devices['Galaxy S24']], ['Galaxy S24 横', devices['Galaxy S24 landscape']],
+    ['iPad 縦', devices['iPad (gen 7)']], ['iPad 横', devices['iPad (gen 7) landscape']],
+    ['Galaxy Tab S9 縦', devices['Galaxy Tab S9']], ['Galaxy Tab S9 横', devices['Galaxy Tab S9 landscape']],
+  ];
+  // 問題文が いちばん 長い 数字入力 と、選択肢が いちばん 長い 4択
+  const longest = await page.evaluate(() => { const qs = Object.values(window.__sansu.QS); const L = s => s.replace(/\{([^|]+)\|[^}]+\}/g, '$1').length;
+    const n = qs.filter(q => q.t === 'n').sort((a, b) => L(b.q) - L(a.q))[0], c = qs.filter(q => q.t === 'c').sort((a, b) => (L(b.q) + b.ch.reduce((s, x) => s + L(x), 0)) - (L(a.q) + a.ch.reduce((s, x) => s + L(x), 0)))[0];
+    return [n.id, c.id]; });
+  for (const [name, dev] of sizes) {
+    console.log(`\n[表示] ${name}（${dev.viewport.width}×${dev.viewport.height}）`);
+    const ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' });
+    const p = await ctx.newPage(); watch(p);
+    await p.goto(base); await p.waitForTimeout(200);
+    const slug = name.replace(/\s/g, '_');
+    await p.locator('[data-act="slots"]').click(); await p.locator('[data-slot="0"]').click(); await p.locator('[data-g="6"]').click(); await p.locator('#go').click();
+    await p.screenshot({ path: `${SHOTS}/size_${slug}_home.png` });
+    const homeOut = await p.evaluate(() => [...document.querySelectorAll('.btn')].filter(el => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1; }).length);
+    ok(homeOut === 0, 'ホームの ボタンが 画面に おさまる');
+    for (const qid of longest) {
+      // その 問題から はじまる バトルを 用意する
+      await p.evaluate(id => { const S = window.__sansu.S, P = S.players[S.cur], st = window.__sansu.QS[id].stage; P.battles[st] = { order: [id], i: 0, tries: 0, ng: [], solved: [], combo: 0, exp: 0, coins: 0, lv0: 1, input: '' }; window.__sansu.go('battle', st); }, qid);
+      await p.waitForTimeout(250);
+      const m = await p.evaluate(() => {
+        const vw = innerWidth, vh = innerHeight, out = [];
+        const els = [...document.querySelectorAll('.qcard, #say, .scene, .choices .btn, .pad .btn, .disp, .topbar .btn')];
+        for (const el of els) { const r = el.getBoundingClientRect(); if (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1) out.push(el.className || el.id); }
+        const small = [...document.querySelectorAll('.choices .btn, .pad .btn, .topbar .btn')].map(b => b.getBoundingClientRect()).map(r => Math.round(Math.min(r.width, r.height)));
+        const box = s => document.querySelector(s) && document.querySelector(s).getBoundingClientRect();
+        const inter = (x, y) => x && y && !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top);
+        const parts = ['.scene', '.qcard', '#say', '#ans'].map(box);
+        let overlap = false; for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (inter(parts[i], parts[j])) overlap = true;
+        return { out, min: Math.min(...small), overlap, qf: getComputedStyle(document.getElementById('bt')).getPropertyValue('--qf') };
+      });
+      const kind = qid === longest[0] ? '数字入力' : '4択';
+      ok(m.out.length === 0, `${kind}（${qid}）：画面の 外に はみ出さない${m.out.length ? '：' + [...new Set(m.out)].join(',') : ''}`);
+      ok(m.min >= 64, `${kind}：ボタンが 64px 以上（いちばん 小さい ${m.min}px、問題の 文字 ${m.qf.trim()}）`);
+      ok(!m.overlap, `${kind}：場面・問題・ふきだし・答えが 重ならない`);
+      await p.screenshot({ path: `${SHOTS}/size_${slug}_${kind === '4択' ? 'choice' : 'input'}.png` });
+      // まちがえて ヒント（2行）が 出ても はみ出さない
+      const q = await cur(p); if (q.t === 'n') await typeAns(p, wrongOf(q), false); else await choose(p, q, Object.keys(q.w)[0] || wrongOf(q), false);
+      await p.waitForTimeout(150);
+      const out2 = await p.evaluate(() => [...document.querySelectorAll('.qcard, #say, .choices .btn, .pad .btn, .disp')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map(e => e.className || e.id));
+      ok(out2.length === 0 && (await sayText(p)).includes('ヒント'), `${kind}：ヒントが 出ても はみ出さない${out2.length ? '：' + out2.join(',') : ''}`);
+    }
+    await ctx.close();
+  }
+
+  console.log('\n[そのほか]');
+  ok(external.length === 0, `外部への 通信が 0件${external.length ? '：' + external.join(' ') : ''}`);
+  const realErr = errors.filter(e => !/manifest|favicon|Service Worker registration blocked/i.test(e));
+  ok(realErr.length === 0, `エラーが ない${realErr.length ? '：' + realErr.join(' / ') : ''}`);
+
+  // オフライン：一度 開いたあと、電波が なくても 開ける
+  const ctxSW = await browser.newContext({ ...devices['iPhone 15'] });
+  const pSW = await ctxSW.newPage();
+  await pSW.goto(base);
+  await pSW.evaluate(() => navigator.serviceWorker.ready);
+  await pSW.reload(); await pSW.waitForTimeout(500);
+  await ctxSW.setOffline(true);
+  await pSW.reload(); await pSW.waitForTimeout(500);
+  ok(await pSW.locator('[data-act="slots"]').count() === 1 && await pSW.evaluate(() => typeof DATA === 'object' && DATA.stages.length === 24), '一度 開いたあとは、電波が なくても 開ける（問題データも）');
+  await ctxSW.close();
+
+  await browser.close(); srv.close();
+  console.log(`\n結果：${pass} 件 OK、${fail} 件 NG`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

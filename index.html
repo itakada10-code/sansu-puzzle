@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>算数ワールド</title>
+<meta name="robots" content="noindex, nofollow">  <!-- 検索エンジンに のせない（のせたいときは この行を けす） -->
+<meta name="description" content="小学3〜6年の 算数を ぼうけんしながら ふくしゅうできる ゲーム">
+<!-- ホーム画面に追加したとき、全画面で開くための設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="さんすうワールド">
+<meta name="application-name" content="さんすうワールド">
+<meta name="theme-color" content="#eaf4ff">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#eaf4ff; --ink:#2f3545; --sub:#6b7489; --accent:#ff8a3d; --accent2:#3fa7b6; --ok:#3fb35a; --card:#fff; --magic:#8b5cf6;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic","Noto Sans CJK JP","Noto Sans JP",sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;overflow:hidden}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:radial-gradient(circle at 20% 0%,#fff 0,transparent 55%),var(--bg)}
+ruby rt{font-size:.5em;font-weight:normal}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.86em;line-height:1.15;margin:0 .12em}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 .18em}
+button{font-family:inherit;color:inherit}
+.btn{min-height:64px;min-width:64px;border:0;border-radius:20px;font-size:22px;font-weight:bold;background:var(--card);
+  box-shadow:0 5px 0 rgba(40,60,100,.18);padding:0 22px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.3}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(40,60,100,.18)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.teal{background:var(--accent2);color:#fff}
+.btn.icon{padding:0;width:64px;font-size:28px}
+.btn:disabled{opacity:.4}
+.btn.on{background:var(--accent2);color:#fff}
+.screen{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.topbar{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:80px}
+.topbar .title{flex:1;font-size:20px;font-weight:bold;line-height:1.4;min-width:0}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 24px;touch-action:pan-y}
+.bubble{background:#fff;border-radius:18px;padding:10px 14px;font-size:18px;line-height:1.7;position:relative;box-shadow:0 3px 0 rgba(40,60,100,.1)}
+.bubble.ok{background:#e4f8dc}.bubble.hint{background:#fff5cc}
+.chip{background:#fffb;border-radius:999px;padding:6px 14px;font-size:17px;font-weight:bold;white-space:nowrap}
+.stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.expbar{width:min(320px,80vw);height:14px;background:#fff;border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.1)}
+.expbar i{display:block;height:100%;background:linear-gradient(90deg,#ffc94a,#ff8a3d);border-radius:99px}
+h2{margin:.3em 0}
+
+/* ---------- ゆうしゃ（コードで かく。顔は まるい キャラだけ） ---------- */
+.hero{position:relative;width:5em;height:5em;font-size:var(--hs,20px);flex:none}
+.hero .body{position:absolute;left:50%;bottom:.1em;width:4.2em;height:3.9em;transform:translateX(-50%);
+  border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 12%,transparent 13%),var(--c);
+  box-shadow:inset -.3em -.4em 0 rgba(0,0,0,.08),0 .2em 0 rgba(0,0,0,.08);animation:bob 2.4s ease-in-out infinite}
+.hero .eye{position:absolute;top:42%;width:12%;height:16%;background:#2b2b3a;border-radius:50%}
+.hero .eye.l{left:30%}.hero .eye.r{right:30%}
+.hero .eye::after{content:"";position:absolute;left:20%;top:15%;width:40%;height:35%;background:#fff;border-radius:50%}
+.hero .cheek{position:absolute;top:60%;width:14%;height:9%;background:#ff9aa8;border-radius:50%;opacity:.7}
+.hero .cheek.l{left:15%}.hero .cheek.r{right:15%}
+.hero .mouth{position:absolute;left:50%;top:60%;width:14%;height:9%;transform:translateX(-50%);border-bottom:.1em solid #2b2b3a;border-radius:0 0 50% 50%}
+.hero .wpn{position:absolute;right:-.2em;bottom:.6em;font-size:1.9em;line-height:1;transform:rotate(-12deg)}
+.hero .cap{position:absolute;left:50%;top:.05em;transform:translateX(-50%);font-size:1.5em;line-height:1}
+@keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-.12em)}}
+
+/* ---------- タイトル・ホーム ---------- */
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:12px 16px;overflow-y:auto;text-align:center;touch-action:pan-y}
+.center::before,.center::after{content:"";margin:auto}   /* 入りきらない ときは 上から スクロールできる まん中よせ */
+.logo{font-size:clamp(36px,10vw,56px);font-weight:900;color:#3b5bdb;text-shadow:0 4px 0 #fff,0 6px 0 rgba(40,60,100,.15);line-height:1.2}
+.logo small{display:block;font-size:.36em;color:var(--sub);letter-spacing:.2em}
+.story{max-width:520px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;width:min(100%,720px)}
+.card{min-height:88px;border:0;border-radius:20px;background:#fff;box-shadow:0 5px 0 rgba(40,60,100,.15);display:flex;align-items:center;gap:12px;
+  padding:10px 14px;text-align:left;font-size:19px;font-weight:bold;cursor:pointer;line-height:1.5}
+.card:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(40,60,100,.15)}
+.card .em{font-size:38px;flex:none}
+.card .meta{display:block;font-size:15px;color:var(--sub);font-weight:normal}
+.card .done{margin-left:auto;font-size:26px;flex:none}
+.card.sel{outline:5px solid var(--accent)}
+.colors{display:flex;gap:12px;justify-content:center}
+.colors button{width:64px;height:64px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.colors button.on{outline:5px solid var(--accent)}
+.home .bar{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:2;gap:8px}
+.home .bar .r{display:flex;gap:8px}
+.home .actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.home .actions .btn{min-width:150px;min-height:76px;font-size:24px}
+.home .main{margin-top:64px;display:flex;flex-direction:column;align-items:center;gap:10px}
+@media (orientation:landscape) and (max-height:620px){
+  .home .center{justify-content:flex-start;padding-top:76px}
+  .home .main{flex-direction:row;gap:16px;margin-top:0}
+  .home .main .who{font-size:17px !important}
+  .home .side{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:64vw}
+  .home .bubble{font-size:16px;padding:8px 12px;line-height:1.55}
+  .home .actions{flex-wrap:nowrap;gap:10px}
+  .home .actions .btn{min-height:64px;font-size:17px;min-width:0;padding:0 10px;white-space:nowrap;gap:4px}
+}
+.gear{position:relative;overflow:hidden}
+.gear::after{content:"";position:absolute;left:0;bottom:0;height:6px;width:0;background:var(--accent)}
+.gear.pressing::after{width:100%;transition:width 2s linear}
+.grade-h{font-size:22px;margin:16px 4px 10px}
+
+/* ---------- バトル ---------- */
+.battle .topbar{min-height:70px;padding:3px 6px}
+.dots{display:flex;gap:5px;margin-top:2px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#cfd8ea}
+.dots i.got{background:var(--ok)}
+.dots i.now{background:var(--accent)}
+.bt{flex:1;min-height:0;display:grid;gap:8px;padding:0 8px 8px;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"scene" "q" "say" "ans"}
+.bt.land{grid-template-columns:minmax(0,1fr) minmax(344px,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"scene ans" "q ans" "say ans"}
+.scene{grid-area:scene;display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(#cfe8ff,#e6f6d8);border-radius:20px;padding:4px 12px;position:relative;min-height:84px}
+.scene .hero{--hs:14px}
+.mon{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+.mon .me{font-size:52px;line-height:1;filter:drop-shadow(0 0 8px var(--magic));transition:filter .6s}
+.mon.free .me{filter:none}
+.gauge{width:120px;height:12px;background:#fff;border-radius:99px;overflow:hidden}
+.gauge i{display:block;height:100%;background:linear-gradient(90deg,#a78bfa,var(--magic));transition:width .5s}
+.gname{font-size:13px;color:var(--sub);font-weight:bold}
+.qcard{grid-area:q;background:#fff;border-radius:18px;padding:10px 14px;font-size:var(--qf,20px);line-height:1.65;font-weight:bold;box-shadow:0 3px 0 rgba(40,60,100,.1)}
+.qcard .lvl{font-size:13px;color:var(--sub);font-weight:normal;display:block;line-height:1.3}
+.say{grid-area:say;font-size:16px;line-height:1.55;padding:7px 12px;min-height:44px}
+.ans{grid-area:ans;display:flex;flex-direction:column;gap:8px;min-height:0;justify-content:flex-start}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices.long{grid-template-columns:1fr}
+.choices .btn{font-size:20px;padding:4px 10px;min-height:64px}
+.choices.long .btn{font-size:17px;justify-content:flex-start;text-align:left}
+.choices .btn.ng{background:#e9ecf3;opacity:.55}
+.choices .btn.good{background:#d4f5c8}
+.disp{height:56px;background:#fff;border-radius:14px;border:3px solid #b9c7e6;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;font-size:30px;font-weight:bold;gap:8px}
+.disp .u{font-size:20px;color:var(--sub)}
+.disp .cur{display:inline-block;width:3px;height:32px;background:var(--accent);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pad .btn{padding:0;font-size:26px;min-width:0;border-radius:14px}
+.pad .go{grid-column:span 3;background:var(--accent);color:#fff;font-size:22px}
+.pad .del{font-size:20px}
+.fx{position:fixed;z-index:30;pointer-events:none;font-size:44px;transition:left .45s ease-in,top .45s ease-in,transform .45s}
+.dmg{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:900;color:#e8590c;text-shadow:0 2px 0 #fff;animation:up 1s forwards;pointer-events:none;white-space:nowrap}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:99px;padding:4px 16px;font-size:18px;font-weight:900;color:#d6336c;box-shadow:0 3px 0 rgba(0,0,0,.1);animation:pop .5s;white-space:nowrap;pointer-events:none;z-index:3}
+@keyframes up{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-36px)}}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.3)}70%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
+.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* 携帯の 横向き（高さが 低い）：場面を 小さく、長い 選択肢は 2れつ */
+.bt.short{gap:6px}
+.short .scene{min-height:60px;padding:2px 10px}
+.short .scene .hero{--hs:10px !important}
+.short .mon{flex-direction:row;gap:8px}
+.short .mon .me{font-size:36px}
+.short .gname{display:none}
+.short .gauge{width:90px}
+.short .say{font-size:min(15px,calc(var(--qf) - 3px));padding:5px 10px;min-height:0;line-height:1.45}
+.short .qcard{padding:6px 12px;line-height:1.5}
+.short .disp{height:50px}
+.bt.land .choices.long{grid-template-columns:1fr 1fr}
+.bt.land .choices.long .btn{font-size:15px;padding:4px 8px}
+.battle.shortbar .topbar{min-height:64px;padding:0 6px}
+
+/* タブレット：ボタンと 文字を 大きく */
+.bt.tab .choices .btn{font-size:26px;min-height:88px}
+.bt.tab .choices.long .btn{font-size:21px}
+.bt.tab .pad .btn{min-height:80px;font-size:32px}
+.bt.tab .disp{height:72px;font-size:38px}
+.bt.tab .say{font-size:20px}
+.bt.tab .scene{min-height:120px}
+.bt.tab .scene .hero{--hs:20px !important}
+.bt.tab .mon .me{font-size:72px}
+.bt.land .say{align-self:start}
+
+/* ---------- なかま・つよさ ---------- */
+.zk{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.zk-card{min-height:104px;border:0;border-radius:18px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px;font-weight:bold;box-shadow:0 4px 0 rgba(40,60,100,.12);padding:6px}
+.zk-card .em{font-size:40px;line-height:1.1}
+.zk-card.unk{opacity:.5;box-shadow:none}
+table.rec{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:16px}
+table.rec td,table.rec th{padding:8px 10px;border-bottom:1px solid #edf0f6;text-align:left}
+table.rec td.n{text-align:right;white-space:nowrap}
+.bar2{display:inline-block;width:70px;height:10px;background:#edf0f6;border-radius:9px;overflow:hidden;vertical-align:middle;margin-right:6px}
+.bar2 i{display:block;height:100%;background:var(--ok)}
+
+/* ---------- まど ---------- */
+.ov{position:fixed;inset:0;background:rgba(30,40,70,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.ov .box{background:#fff;border-radius:24px;padding:18px 20px;max-width:560px;width:100%;max-height:100%;overflow-y:auto;text-align:center;font-size:19px;line-height:1.7;animation:pop2 .3s}
+@keyframes pop2{from{transform:scale(.85);opacity:.4}to{transform:scale(1);opacity:1}}
+.ov .big{font-size:60px;line-height:1.2}
+.ov .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.ov .ansbox{background:#fff5cc;border-radius:14px;padding:8px 12px;font-size:22px;font-weight:bold;margin:8px 0}
+.parent{text-align:left}
+.parent h3{margin:14px 0 6px;font-size:18px}
+.parent .opt{display:flex;flex-wrap:wrap;gap:8px}
+.parent .opt .btn{font-size:18px;padding:0 14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2f3545;color:#fff;border-radius:99px;padding:10px 20px;font-size:17px;z-index:60;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+/* =====================================================================
+   ここから下はプログラム。問題を ふやす・直すときは data.js だけを 直す。
+   ===================================================================== */
+(function(){
+"use strict";
+const $app = document.getElementById("app");
+const SAVE_KEY = "sansuWorld.v1";
+const COLORS = ["#ffb35c","#7cc8ff","#93df78","#f7a8c4"];
+const LOG_MAX = 3000;
+
+// ---------- 文字 ----------
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// {漢字|よみ} → ルビ、[分子/分母] → たての 分数
+const rb = s => esc(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>")
+  .replace(/\[([^\[\]\/]+)\/([^\[\]]+)\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>').replace(/\n/g, "<br>");
+const ansHTML = (q, a) => rb(a) + (q.u ? `<span style="font-size:.8em"> ${esc(q.u)}</span>` : "");
+
+// ---------- データ ----------
+const QS = {};                      // id → 問題（学年・単元・ステージ つき）
+for (const st of DATA.stages) for (const q of st.qs) QS[q.id] = Object.assign({ grade: st.grade, unit: st.unit, stage: st.id }, q);
+const stageOf = id => DATA.stages.find(s => s.id === id);
+
+// ---------- 保存 ----------
+const defaultState = () => ({ v:1, cur:null, sound:true, players:[null,null,null] });
+const newPlayer = (grade, hero, color) => ({ grade, hero, color, exp:0, coins:0, cleared:{}, friends:{}, stats:{}, battles:{}, log:[], lastDay:null });
+let S = (function load(){
+  try { const s = localStorage.getItem(SAVE_KEY); if (s) { const o = Object.assign(defaultState(), JSON.parse(s)); if (!Array.isArray(o.players) || o.players.length !== 3) o.players = [null,null,null]; return o; } } catch(e) {}
+  return defaultState();
+})();
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e) {} }
+const me = () => S.cur !== null ? S.players[S.cur] : null;
+
+// ---------- 音（Web Audio API） ----------
+let actx = null;
+function audio(){
+  if (!S.sound) return null;
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e) { return null; }
+  return actx;
+}
+function tone(f, t0, dur, type="sine", vol=.18){
+  const c = audio(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.02); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+.05);
+}
+const SFX = {
+  tap(){ tone(660,0,.08,"triangle",.1); },
+  key(){ tone(880,0,.05,"triangle",.07); },
+  ok(){ tone(660,0,.12); tone(880,.1,.14); tone(1175,.2,.22); },
+  ng(){ tone(330,0,.15,"triangle",.12); tone(262,.12,.2,"triangle",.1); },
+  hit(){ tone(220,0,.12,"square",.08); tone(440,.05,.1,"triangle",.1); },
+  clear(){ [523,659,784,1047].forEach((f,i)=>tone(f,i*.13,.25,"triangle",.16)); tone(1319,.55,.5,"sine",.14); },
+  up(){ [392,523,659,784,988,1175].forEach((f,i)=>tone(f,i*.09,.2,"sine",.14)); },
+};
+
+// ---------- つよさ ----------
+const needExp = lv => 15 * lv * (lv + 1);                  // この けいけんちで lv+1 に なる（Lv2：30、Lv3：90 …）
+const levelOf = exp => { let l = 1; while (exp >= needExp(l)) l++; return l; };
+const atkOf = p => DATA.heroes[p.hero].atk + (levelOf(p.exp) - 1) * 2;
+const defOf = p => DATA.heroes[p.hero].def + (levelOf(p.exp) - 1) * 2;
+const CAP = { warrior:"⛑️", mage:"🎩", archer:"🧢" };
+const SPECIAL = { warrior:"ひっさつ！ かずぎり スラッシュ", mage:"ひっさつ！ すうじの だいまほう", archer:"ひっさつ！ ほしふる アロー" };
+const SHOT = { warrior:"⚔️", mage:"✨", archer:"➶" };
+function heroHTML(p, size){
+  const h = DATA.heroes[p.hero];
+  return `<div class="hero" style="--hs:${size}px;--c:${p.color}"><div class="body"><div class="eye l"></div><div class="eye r"></div><div class="cheek l"></div><div class="cheek r"></div><div class="mouth"></div></div><div class="cap">${CAP[p.hero]}</div><div class="wpn">${h.em}</div></div>`;
+}
+
+// ---------- 画面切りかえ ----------
+let screen = "title", arg = null;
+function go(name, a){ screen = name; arg = a; closeOverlay(); document.querySelectorAll(".toast").forEach(x => x.remove());
+  ({ title:renderTitle, slots:renderSlots, newGrade:renderNewGrade, newHero:renderNewHero, home:renderHome, select:renderSelect, battle:renderBattle, friends:renderFriends, status:renderStatus })[name](a); }
+const soundBtn = () => `<button class="btn icon" data-act="sound" aria-label="おと">${S.sound?"🔊":"🔇"}</button>`;
+const back = to => `<button class="btn icon" data-act="${to}" aria-label="もどる">⬅️</button>`;
+function bindCommon(root){
+  root.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
+    const a = b.dataset.act;
+    if (a === "sound") { S.sound = !S.sound; save(); b.textContent = S.sound?"🔊":"🔇"; SFX.tap(); return; }
+    SFX.tap(); go(a);
+  }));
+}
+function toast(t){ document.querySelectorAll(".toast").forEach(x => x.remove()); const d = document.createElement("div"); d.className = "toast"; d.innerHTML = rb(t); document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+
+// ---------- タイトル ----------
+function renderTitle(){
+  $app.innerHTML = `<div class="screen"><div class="center">
+    <div class="logo">算数ワールド<small>MATH ADVENTURE</small></div>
+    <div class="bubble story">数の まほうで さかえていた マスティア王国から、まほうが きえて しまった！<br>算数の 力で モンスターに かけられた まほうを とき、クリスタルを とりもどそう。</div>
+    <button class="btn primary" data-act="slots" style="min-width:220px;min-height:80px;font-size:28px">▶ はじめる</button>
+  </div></div>`;
+  bindCommon($app);
+}
+
+// ---------- ぼうけんしゃ えらび（3つの 枠。名前は 入れない） ----------
+function renderSlots(){
+  const html = S.players.map((p, i) => p
+    ? `<button class="card" data-slot="${i}"><span class="em">${DATA.heroes[p.hero].em}</span><span>ぼうけんしゃ ${i+1}<span class="meta">${p.grade}年・${DATA.heroes[p.hero].name}・Lv ${levelOf(p.exp)}</span></span></button>`
+    : `<button class="card" data-slot="${i}"><span class="em">➕</span><span>ぼうけんしゃ ${i+1}<span class="meta">あたらしく はじめる</span></span></button>`).join("");
+  $app.innerHTML = `<div class="screen"><div class="topbar">${back("title")}<div class="title">だれが あそぶ？</div>${soundBtn()}</div><div class="center"><div class="cards">${html}</div></div></div>`;
+  bindCommon($app);
+  $app.querySelectorAll("[data-slot]").forEach(b => b.addEventListener("click", () => {
+    SFX.tap(); const i = +b.dataset.slot;
+    if (S.players[i]) { S.cur = i; save(); go("home"); } else go("newGrade", { slot:i });
+  }));
+}
+function renderNewGrade(a){
+  $app.innerHTML = `<div class="screen"><div class="topbar">${back("slots")}<div class="title">なん年生？</div>${soundBtn()}</div><div class="center"><div class="cards">
+    ${[3,4,5,6].map(g => `<button class="card" data-g="${g}"><span class="em">${DATA.areas[g].em}</span><span>${g}年生<span class="meta">${rb(DATA.areas[g].name)}</span></span></button>`).join("")}
+  </div></div></div>`;
+  bindCommon($app);
+  $app.querySelectorAll("[data-g]").forEach(b => b.addEventListener("click", () => { SFX.tap(); go("newHero", { slot:a.slot, grade:+b.dataset.g }); }));
+}
+function renderNewHero(a){
+  let hero = a.hero || "warrior", color = a.color || COLORS[0];
+  const draw = () => {
+    $app.innerHTML = `<div class="screen"><div class="topbar"><button class="btn icon" id="bk" aria-label="もどる">⬅️</button><div class="title">キャラを えらぼう</div>${soundBtn()}</div><div class="center">
+      <div style="display:flex;align-items:center;gap:10px">${heroHTML({ hero, color }, 15)}<div class="bubble">${rb(DATA.heroes[hero].say)}</div></div>
+      <div class="cards">${Object.entries(DATA.heroes).map(([k, h]) => `<button class="card ${k===hero?"sel":""}" data-h="${k}"><span class="em">${h.em}</span><span>${rb(h.name)}<span class="meta">こうげき ${h.atk}・ぼうぎょ ${h.def}</span></span></button>`).join("")}</div>
+      <div class="colors">${COLORS.map(c => `<button data-c="${c}" class="${c===color?"on":""}" style="background:${c}" aria-label="いろ"></button>`).join("")}</div>
+      <button class="btn primary" id="go" style="min-width:220px">この キャラで しゅっぱつ！</button>
+    </div></div>`;
+    bindCommon($app);
+    document.getElementById("bk").addEventListener("click", () => { SFX.tap(); go("newGrade", { slot:a.slot }); });
+    $app.querySelectorAll("[data-h]").forEach(b => b.addEventListener("click", () => { SFX.tap(); hero = b.dataset.h; draw(); }));
+    $app.querySelectorAll("[data-c]").forEach(b => b.addEventListener("click", () => { SFX.tap(); color = b.dataset.c; draw(); }));
+    document.getElementById("go").addEventListener("click", () => { SFX.ok(); S.players[a.slot] = newPlayer(a.grade, hero, color); S.cur = a.slot; save(); go("home"); });
+  };
+  draw();
+}
+
+// ---------- ホーム ----------
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+function greeting(p){
+  const t = today(); let s;
+  if (!p.lastDay) s = "ようこそ、ぼうけんしゃ！ まずは 「たたかう」から ステージを えらぼう。";
+  else if (p.lastDay !== t) s = "また 会えたね！ きょうも いっしょに ぼうけんしよう。";
+  else s = ["まちがえても だいじょうぶ。ヒントを 出すよ。", "2問 つづけて 正かいすると コンボ こうげき！", "むずかしい 問題に 正かいすると {必殺技|ひっさつわざ}が 出るよ。", "なかまに なった モンスターは「なかま」で 見られるよ。"][Math.floor(Math.random()*4)];
+  p.lastDay = t; save(); return s;
+}
+function renderHome(){
+  const p = me(); if (!p) return go("slots");
+  const lv = levelOf(p.exp), lo = lv > 1 ? needExp(lv-1) : 0, hi = needExp(lv);
+  const mine = DATA.stages.filter(s => s.grade === p.grade), cl = mine.filter(s => p.cleared[s.id]).length;
+  $app.innerHTML = `<div class="screen home">
+    <div class="bar"><button class="btn icon" data-act="slots" aria-label="ぼうけんしゃを かえる">👥</button><div class="r">${soundBtn()}<button class="btn icon gear" id="gear" aria-label="おうちの人メニュー（ながおし）">⚙️</button></div></div>
+    <div class="center"><div class="main">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        ${heroHTML(p, Math.min(26, Math.max(18, Math.min(innerWidth, innerHeight) / 22)))}
+        <div class="who" style="font-size:21px;font-weight:bold">ぼうけんしゃ ${S.cur+1}：${rb(DATA.heroes[p.hero].name)} Lv ${lv}</div>
+        <div class="expbar"><i style="width:${Math.round((p.exp-lo)/(hi-lo)*100)}%"></i></div>
+        <div style="font-size:15px;color:var(--sub)">つぎの レベルまで あと ${hi - p.exp}</div>
+      </div>
+      <div class="side" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+        <div class="bubble" id="greet">${rb(greeting(p))}</div>
+        <div class="stats"><span class="chip">${DATA.areas[p.grade].em} ${p.grade}年 ${cl}/${mine.length}</span><span class="chip">🪙 ${p.coins}</span><span class="chip">🤝 ${Object.keys(p.friends).length}</span></div>
+        <div class="actions"><button class="btn primary" data-act="select">⚔️ たたかう</button><button class="btn teal" data-act="friends">🤝 なかま</button><button class="btn" data-act="status">💪 つよさ</button></div>
+      </div>
+    </div></div>
+  </div>`;
+  bindCommon($app);
+  bindLongPress(document.getElementById("gear"), openParent);
+}
+function bindLongPress(el, fn){
+  let t = null;
+  const stop = () => { clearTimeout(t); t = null; el.classList.remove("pressing"); };
+  el.addEventListener("pointerdown", e => { e.preventDefault(); el.classList.add("pressing"); t = setTimeout(() => { stop(); fn(); }, 2000); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev => el.addEventListener(ev, stop));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+  el.addEventListener("click", () => { if (!document.querySelector(".ov")) toast("おうちの人は 2びょう ながおし"); });
+}
+
+// ---------- ステージえらび（自分の 学年 ＋ 下の 学年で ふくしゅう） ----------
+function renderSelect(){
+  const p = me(); if (!p) return go("slots");
+  const grades = [p.grade, ...[6,5,4,3].filter(g => g < p.grade)];
+  let html = "";
+  for (const g of grades) {
+    html += `<h2 class="grade-h">${DATA.areas[g].em} ${g}年 ${rb(DATA.areas[g].name)}${g < p.grade ? "（ふくしゅう）" : ""}</h2><div class="cards">`;
+    for (const st of DATA.stages.filter(s => s.grade === g)) {
+      const on = p.battles[st.id];
+      html += `<button class="card" data-stage="${st.id}"><span class="em">${p.friends[st.id] ? st.monster.em : "❔"}</span><span>${rb(st.unit)}<span class="meta">${p.friends[st.id] ? st.monster.name + "と なかま" : on ? "とちゅうから" : "まだ 会って いない"}</span></span><span class="done">${p.cleared[st.id]?"✅":""}</span></button>`;
+    }
+    html += `</div>`;
+  }
+  $app.innerHTML = `<div class="screen"><div class="topbar">${back("home")}<div class="title">ステージを えらぼう</div>${soundBtn()}</div><div class="scroll">${html}</div></div>`;
+  bindCommon($app);
+  $app.querySelectorAll("[data-stage]").forEach(b => b.addEventListener("click", () => { SFX.tap(); go("battle", b.dataset.stage); }));
+}
+
+// ---------- バトル ----------
+let ST = null, B = null, busy = false;
+// 答えの はんてい（4択：選んだ 文字が 答えと 同じ／入力：数として 等しい。0.30 と 0.3 は 同じ）
+function judge(q, input){
+  if (q.t === "c") return input === q.a;
+  const s = String(input).trim();
+  if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return false;
+  return Number(s) === Number(q.a);
+}
+function renderBattle(stageId){
+  const p = me(); ST = stageOf(stageId);
+  B = p.battles[ST.id];
+  if (!B || !Array.isArray(B.order) || B.order.some(id => !QS[id])) {
+    B = p.battles[ST.id] = { order: ST.qs.map(q => q.id), i:0, tries:0, ng:[], solved:[], combo:0, exp:0, coins:0, lv0: levelOf(p.exp), input:"" };
+    save();
+  }
+  busy = false;
+  $app.innerHTML = `<div class="screen battle">
+    <div class="topbar">${back("select")}<div class="title">${rb(ST.unit)}<div class="dots" id="dots"></div></div>${soundBtn()}</div>
+    <div class="bt" id="bt">
+      <div class="scene" id="scene">${heroHTML(p, 14)}<div class="mon" id="mon"><div class="me">${ST.monster.em}</div><div class="gauge"><i id="gauge"></i></div><div class="gname">${esc(ST.monster.name)}の まほう</div></div></div>
+      <div class="qcard" id="qcard"></div>
+      <div class="bubble say" id="say"></div>
+      <div class="ans" id="ans"></div>
+    </div>
+  </div>`;
+  bindCommon($app);
+  layoutBattle();
+  showQ(B.i > 0 || B.solved.length ? "つづきから はじめよう！" : `${ST.monster.em} ${ST.monster.name}が あらわれた！ 問題に 正かいして まほうを とこう！`);
+}
+const curQ = () => QS[B.order[B.i]];
+function say(t, kind=""){ const b = document.getElementById("say"); if (!b) return; b.className = "bubble say " + kind; b.innerHTML = rb(t); fitBattle(); }
+function drawStatus(){
+  const left = ST.qs.length - B.solved.length;
+  document.getElementById("gauge").style.width = (left / ST.qs.length * 100) + "%";
+  document.getElementById("dots").innerHTML = ST.qs.map(q => `<i class="${B.solved.includes(q.id) ? "got" : (curQ() && curQ().id === q.id ? "now" : "")}"></i>`).join("");
+}
+function showQ(line){
+  const q = curQ(); drawStatus();
+  const retry = B.order.indexOf(q.id) !== B.i;   // 2回目（あとで もう一度 出た 問題）
+  document.getElementById("qcard").innerHTML = `<span class="lvl">${rb(["","きそ","ひょうじゅん","おうよう ★ {必殺技|ひっさつわざ} チャンス","ボス"][q.d])}${retry ? "・もう一度 チャレンジ" : ""}</span>${rb(q.q)}`;
+  const ans = document.getElementById("ans");
+  if (q.t === "c") {
+    const long = q.ch.some(c => c.replace(/\{([^|]+)\|[^}]+\}/g, "$1").replace(/\[[^\]]+\]/g, "□").length > 7);
+    ans.innerHTML = `<div class="choices ${long ? "long" : ""}">${q.ch.map((c, k) => `<button class="btn ${B.ng.includes(c) ? "ng" : ""}" data-ch="${k}" ${B.ng.includes(c) ? "disabled" : ""}>${ansHTML(q, c)}</button>`).join("")}</div>`;
+    ans.querySelectorAll("[data-ch]").forEach(b => b.addEventListener("click", () => answer(q.ch[+b.dataset.ch], b)));
+  } else {
+    ans.innerHTML = `<div class="disp" id="disp"></div><div class="pad">${["1","2","3","4","5","6","7","8","9","0"].map(k => `<button class="btn" data-k="${k}">${k}</button>`).join("")}<button class="btn" data-k=".">.</button><button class="btn del" data-k="del" aria-label="けす">⌫</button><button class="btn go" data-k="go">けってい</button></div>`;
+    ans.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => key(b.dataset.k)));
+    drawDisp();
+  }
+  if (line) say(line);
+  else say(B.tries ? "もう一度 考えて みよう。" : "わかったら 答えを えらぼう！");
+  fitBattle();
+}
+function drawDisp(){ const q = curQ(), d = document.getElementById("disp"); if (d) d.innerHTML = `<span>${esc(B.input)}</span><span class="cur"></span>${q.u ? `<span class="u">${esc(q.u)}</span>` : ""}`; }
+function key(k){
+  if (busy) return;
+  if (k === "go") { if (!/\d/.test(B.input)) { say("数字を 入れてから「けってい」を おしてね。", "hint"); SFX.ng(); return; } return answer(B.input, document.getElementById("disp")); }
+  SFX.key();
+  if (k === "del") B.input = B.input.slice(0, -1);
+  else if (k === "." ) { if (!B.input.includes(".") && B.input.length < 10) B.input += B.input ? "." : "0."; }
+  else if (B.input.length < 10) B.input = (B.input === "0" ? "" : B.input) + k;
+  save(); drawDisp();
+}
+function record(q, ok){
+  const p = me(), s = p.stats[q.id] || (p.stats[q.id] = { n:0, f:0, ok:0 });
+  p.log.push({ q:q.id, ok: ok ? 1 : 0, n: B.tries + 1, t: Date.now() });
+  if (p.log.length > LOG_MAX) p.log.splice(0, p.log.length - LOG_MAX);
+  return s;
+}
+function answer(input, el){
+  if (busy) return;
+  const p = me(), q = curQ();
+  if (judge(q, input)) {
+    const s = record(q, true);
+    const half = s.ok > 0;                     // 前に 正かいした 問題は けいけんち・コイン 半分
+    const retry = B.order.indexOf(q.id) !== B.i;   // 解説を 見たあとの 2回目は「1回目で 正かい」に 数えない
+    s.n++; if (B.tries === 0 && !retry) s.f++; s.ok++;
+    const r = DATA.reward[q.d], ge = half ? Math.floor(r.exp / 2) : r.exp, gc = half ? Math.floor(r.coins / 2) : r.coins;
+    p.exp += ge; p.coins += gc; B.exp += ge; B.coins += gc;
+    B.combo++;
+    if (!B.solved.includes(q.id)) B.solved.push(q.id);
+    const special = q.d >= 3, combo = B.combo >= 2;
+    B.i++; B.tries = 0; B.ng = []; B.input = "";
+    save();
+    if (el && el.classList) el.classList.add("good");
+    SFX.ok();
+    say(`せいかい！ ${q.ex}`, "ok");
+    attack(p, special, combo, () => {
+      if (B.i >= B.order.length) return clearStage();
+      showQ(`せいかい！ ${q.ex}`); say(`せいかい！ ${q.ex}`, "ok");
+    });
+  } else {
+    B.tries++; B.combo = 0;
+    SFX.ng();
+    if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+    const w = q.t === "c" && q.w && q.w[input] ? q.w[input] + "\n" : "";
+    if (q.t === "c" && !B.ng.includes(input)) B.ng.push(input);
+    if (q.t === "n") B.input = "";
+    if (B.tries < 3) {
+      record(q, false); save();
+      if (q.t === "c" && el) { el.disabled = true; el.classList.add("ng"); }
+      if (q.t === "n") drawDisp();
+      say(`${w}ヒント${B.tries}：${q.h[B.tries - 1]}`, "hint");
+      return;
+    }
+    // 3回目：解説と 答えを 見せて、この 問題は バトルの 最後に もう一度 出す
+    const s = record(q, false); s.n++;
+    B.order.push(q.id); B.i++; B.tries = 0; B.ng = []; B.input = "";
+    save();
+    showOverlay(`<h2>こう 考えよう</h2><div class="ansbox">こたえ：${ansHTML(q, q.a)}</div><p>${rb(q.ex)}</p><p style="font-size:16px;color:var(--sub)">この 問題は あとで もう一度 出るよ。<br>こんどは 正かいして こうげきしよう！</p>`,
+      [["わかった！", "primary", () => showQ("つぎの 問題だよ。")]]);
+  }
+}
+// こうげきの 演出（ダメージの 数字は こうげき力で 大きく なる。問題の 数は かわらない）
+function attack(p, special, combo, done){
+  busy = true;
+  const scene = document.getElementById("scene"), mon = document.getElementById("mon");
+  const hr = scene.querySelector(".hero").getBoundingClientRect(), mr = mon.querySelector(".me").getBoundingClientRect();
+  const fx = document.createElement("div"); fx.className = "fx"; fx.textContent = special ? "🌟" : SHOT[p.hero];
+  fx.style.left = (hr.right - 30) + "px"; fx.style.top = (hr.top + hr.height/2 - 22) + "px"; document.body.appendChild(fx);
+  if (special || combo) { const b = document.createElement("div"); b.className = "banner"; b.textContent = special ? SPECIAL[p.hero] : `${B.combo}コンボ！`; scene.appendChild(b); setTimeout(() => b.remove(), 1100); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { fx.style.left = (mr.left + mr.width/2 - 22) + "px"; fx.style.top = (mr.top + mr.height/2 - 22) + "px"; fx.style.transform = "scale(1.4)"; }));
+  setTimeout(() => {
+    fx.remove(); SFX.hit();
+    mon.classList.remove("shake"); void mon.offsetWidth; mon.classList.add("shake");
+    const d = document.createElement("div"); d.className = "dmg";
+    d.textContent = Math.round(atkOf(p) * (special ? 2 : 1) * (combo ? 1.5 : 1)) + (special ? "!!" : "");
+    mon.appendChild(d); setTimeout(() => d.remove(), 1000);
+    drawStatus();
+  }, 480);
+  setTimeout(() => { busy = false; if (screen === "battle") done(); }, 1100);
+}
+function clearStage(){
+  const p = me(), first = !p.friends[ST.id];
+  p.cleared[ST.id] = true; p.friends[ST.id] = true;
+  const got = { exp: B.exp, coins: B.coins }, lv0 = B.lv0, lv1 = levelOf(p.exp);
+  delete p.battles[ST.id]; B = null; save();
+  const mon = document.getElementById("mon"); if (mon) mon.classList.add("free");
+  SFX.clear();
+  const afterLv = () => { if (lv1 > lv0) { SFX.up(); showOverlay(`<div style="display:flex;justify-content:center">${heroHTML(p, 22)}</div><h2>レベルアップ！ Lv ${lv1}</h2><p>こうげき ${atkOf(p)}・ぼうぎょ ${defOf(p)} に なった！</p>`, [["やったね！","primary",() => go("select")]]); } else go("select"); };
+  showOverlay(`<div class="big">${ST.monster.em}💖</div><h2>まほうが とけた！</h2><p>${esc(ST.monster.name)}に かかっていた まほうが とけて、${first ? "なかまに なったよ！" : "また いっしょに あそんで くれたよ！"}</p><p>✨ けいけんち +${got.exp}　🪙 コイン +${got.coins}</p>`,
+    [["つぎへ", "primary", afterLv]]);
+}
+// 画面の 大きさで ならべ方と 文字の 大きさを きめる（はみ出さない ように）
+function layoutBattle(){
+  const bt = document.getElementById("bt"); if (!bt) return;
+  const land = innerWidth > innerHeight * 1.15, short = land && innerHeight < 500;
+  bt.classList.toggle("land", land); bt.classList.toggle("short", short); bt.classList.toggle("tab", Math.min(innerWidth, innerHeight) >= 600);
+  bt.closest(".battle").classList.toggle("shortbar", short);
+}
+function fitBattle(){
+  const bt = document.getElementById("bt"); if (!bt) return;
+  const tablet = Math.min(innerWidth, innerHeight) >= 600;
+  let f = tablet ? 26 : 20; bt.style.setProperty("--qf", f + "px");
+  // 4択・数字キーが 画面に おさまるまで 問題の 文字を 小さく する（16px まで）
+  const over = () => { const b = bt.getBoundingClientRect().bottom + 1; return bt.scrollHeight > bt.clientHeight + 1 || [...bt.querySelectorAll(".qcard, #say, #ans > *")].some(e => e.getBoundingClientRect().bottom > b); };
+  for (let k = 0; k < 10 && over() && f > 15; k++) { f -= 1; bt.style.setProperty("--qf", f + "px"); }
+}
+addEventListener("resize", () => { if (screen === "battle") { layoutBattle(); fitBattle(); } });
+
+// ---------- なかま（モンスター図鑑） ----------
+function renderFriends(){
+  const p = me(); if (!p) return go("slots");
+  let html = "";
+  for (const g of [3,4,5,6]) {
+    html += `<h2 class="grade-h">${DATA.areas[g].em} ${rb(DATA.areas[g].name)}</h2><div class="zk">`;
+    for (const st of DATA.stages.filter(s => s.grade === g))
+      html += p.friends[st.id] ? `<button class="zk-card" data-f="${st.id}"><span class="em">${st.monster.em}</span><span>${esc(st.monster.name)}</span></button>` : `<div class="zk-card unk"><span class="em">？</span><span>？？？</span></div>`;
+    html += `</div>`;
+  }
+  $app.innerHTML = `<div class="screen"><div class="topbar">${back("home")}<div class="title">🤝 なかま ${Object.keys(p.friends).length}/${DATA.stages.length}</div>${soundBtn()}</div><div class="scroll">${html}</div></div>`;
+  bindCommon($app);
+  $app.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => { SFX.tap(); const st = stageOf(b.dataset.f);
+    showOverlay(`<div class="big">${st.monster.em}</div><h2>${esc(st.monster.name)}</h2><p>${rb(DATA.areas[st.grade].name)}で 「${rb(st.unit)}」の まほうに かかっていた。いまは なかま！</p>`, [["とじる","primary",null]]); }));
+}
+
+// ---------- つよさ・学習記録 ----------
+function unitRows(p, grades){
+  return DATA.stages.filter(s => grades.includes(s.grade)).map(st => {
+    let n = 0, f = 0; for (const q of st.qs) { const s = p.stats[q.id]; if (s) { n += s.n; f += s.f; } }
+    const pct = n ? Math.round(f / n * 100) : null;
+    return `<tr><td>${st.grade}年 ${rb(st.unit)}</td><td class="n">${pct === null ? "まだ" : `<span class="bar2"><i style="width:${pct}%"></i></span>${pct}%`}</td></tr>`;
+  }).join("");
+}
+function renderStatus(){
+  const p = me(); if (!p) return go("slots");
+  const lv = levelOf(p.exp);
+  $app.innerHTML = `<div class="screen"><div class="topbar">${back("home")}<div class="title">💪 つよさ</div>${soundBtn()}</div><div class="scroll">
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;margin:8px 0">${heroHTML(p, 20)}
+      <div class="stats" style="justify-content:flex-start"><span class="chip">${rb(DATA.heroes[p.hero].name)} Lv ${lv}</span><span class="chip">⚔️ こうげき ${atkOf(p)}</span><span class="chip">🛡️ ぼうぎょ ${defOf(p)}</span><span class="chip">✨ けいけんち ${p.exp}</span><span class="chip">🪙 コイン ${p.coins}</span></div></div>
+    <h2 class="grade-h">📒 1回目で 正かいした わりあい</h2>
+    <table class="rec">${unitRows(p, [p.grade, ...[3,4,5].filter(g => g < p.grade)])}</table>
+  </div></div>`;
+  bindCommon($app);
+}
+
+// ---------- まど ----------
+function showOverlay(inner, buttons){
+  closeOverlay();
+  const ov = document.createElement("div"); ov.className = "ov";
+  ov.innerHTML = `<div class="box">${inner}<div class="row">${buttons.map((b,i)=>`<button class="btn ${b[1]}" data-b="${i}">${b[0]}</button>`).join("")}</div></div>`;
+  ov.querySelectorAll("[data-b]").forEach(el => el.addEventListener("click", () => { SFX.tap(); const f = buttons[+el.dataset.b][2]; closeOverlay(); if (f) f(); }));
+  document.body.appendChild(ov);
+  return ov;
+}
+function closeOverlay(){ document.querySelectorAll(".ov").forEach(o => o.remove()); }
+
+// ---------- おうちの人メニュー（⚙を 2びょう 長おし） ----------
+function openParent(){
+  SFX.tap();
+  const p = me();
+  const ov = showOverlay(`<div class="parent"><h2>おうちの人メニュー</h2>
+    <h3>ぼうけんしゃ ${S.cur+1} の 学年</h3>
+    <div class="opt">${[3,4,5,6].map(g => `<button class="btn ${p.grade===g?"on":""}" data-pg="${g}">${g}年</button>`).join("")}</div>
+    <p style="font-size:14px;color:var(--sub)">その学年と、下の学年（ふくしゅう）のステージが表示されます。</p>
+    <h3>単元ごとの 1回目の正解率</h3>
+    <table class="rec">${unitRows(p, [3,4,5,6])}</table>
+    <p style="font-size:14px;color:var(--sub)">回答の記録はこの端末の中だけに保存され、外部には送信しません。</p>
+    <h3>データ</h3>
+    <div class="opt"><button class="btn" id="del-me">🗑️ ぼうけんしゃ ${S.cur+1} を けす</button></div></div>`, [["とじる","primary",() => go(screen === "battle" ? "select" : screen === "home" ? "home" : screen)]]);
+  ov.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { p.grade = +b.dataset.pg; save(); SFX.tap(); ov.querySelectorAll("[data-pg]").forEach(x => x.classList.toggle("on", x === b)); }));
+  ov.querySelector("#del-me").addEventListener("click", () => {
+    showOverlay(`<h2>ぼうけんしゃ ${S.cur+1} を けしますか？</h2><p>レベル・なかま・記録が きえます。もとに もどせません。</p>`, [["けす","primary",() => { S.players[S.cur] = null; S.cur = null; save(); go("slots"); }],["やめる","",() => openParent()]]);
+  });
+}
+
+// ---------- はじめる ----------
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("dblclick", e => e.preventDefault());
+document.addEventListener("pointerdown", () => audio(), { passive:true });
+go("title");
+
+// オフラインで開けるように（https で公開したときだけ動く。ファイルを直接開いたときは何もしない）
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+window.__sansu = { get S(){ return S; }, get B(){ return B; }, get ST(){ return ST; }, get busy(){ return busy; }, curQ: () => B && curQ(), judge, QS, levelOf, go };   // テスト用
+})();
+</script>
+</body>
+</html>
