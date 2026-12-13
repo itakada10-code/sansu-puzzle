@@ -29,6 +29,9 @@ async function tap(page, sel) { const l = page.locator(sel).first(); await l.scr
 const sayText = page => page.locator('#say').innerText();
 const cur = page => page.evaluate(() => { const q = window.__sansu.curQ(), B = window.__sansu.B; return q ? { id: q.id, t: q.t, a: q.a, ch: q.ch, h: q.h, w: q.w || {}, d: q.d, form: B.form, hearts: B.hearts, skill: B.skill } : null; });
 const player = page => page.evaluate(() => { const S = window.__sansu.S; return JSON.parse(JSON.stringify(S.players[S.cur])); });
+// クリアの あとの まど（しんか → レベルアップ）を ぜんぶ とじる。しんかの まどの 文を かえす
+async function closeAfterClear(page, useTap) { const seen = []; for (let i = 0; i < 4 && await page.locator('.ov').count(); i++) { const t = await page.locator('.ov').innerText(); if (t.includes('しんか！')) { seen.push(t); if (!evoShot) { evoShot = true; await page.screenshot({ path: `${SHOTS}/24_evolution.png` }); } } useTap ? await tap(page, '.ov .btn') : await page.locator('.ov .btn').click(); await page.waitForTimeout(80); } return seen; }
+let evoShot = false;
 async function waitIdle(page) { for (let i = 0; i < 40; i++) { if (!(await page.evaluate(() => window.__sansu.busy))) return; await page.waitForTimeout(60); } }
 // 数字キーで 入力して「けってい」
 async function typeAns(page, s, useTap) {
@@ -171,7 +174,8 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   ok((await page.locator('.ov .stars').innerText()) === '★☆☆', 'ひとやすみ した ときは ★1つ');
   await page.screenshot({ path: `${SHOTS}/12_clear.png` });
   await tap(page, '.ov .btn');
-  if (await page.locator('.ov:has-text("レベルアップ")').count()) { await page.screenshot({ path: `${SHOTS}/13_levelup.png` }); await tap(page, '.ov .btn'); }
+  if (await page.locator('.ov:has-text("レベルアップ")').count()) await page.screenshot({ path: `${SHOTS}/13_levelup.png` });
+  await closeAfterClear(page, true);
   pp = await player(page);
   ok(pp.cleared['g3-kake'] && pp.friends['g3-kake'] && !pp.battles['g3-kake'], 'クリアと なかまが 記録される');
   ok(pp.stats['g3-kake-1'].n === 2 && pp.stats['g3-kake-1'].f === 0 && pp.stats['g3-kake-2'].f === 0 && pp.stats['g3-kake-3'].f === 1, '1回目で 正かいしたかを 問題ごとに 記録');
@@ -214,7 +218,7 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await answerRight(page, true); await answerRight(page, true);
   ok(await page.locator('.ov:has-text("まほうが とけた")').count() === 1 && (await page.locator('.ov .stars').innerText()) === '★★★', 'ハートが へらずに クリア → ★3つ（とくぎ・まほうの光を 使っても へらない）');
   await page.screenshot({ path: `${SHOTS}/21_clear_3stars.png` });
-  await tap(page, '.ov .btn'); if (await page.locator('.ov:has-text("レベルアップ")').count()) await tap(page, '.ov .btn');
+  await closeAfterClear(page, true);
 
   // ===== 2. 4学年 全24ステージを 通しで クリア（ぼうけんしゃ2・6年） =====
   console.log('\n[通しプレイ] 6年の ぼうけんしゃで 3〜6年の 全24ステージ');
@@ -223,7 +227,7 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await tap(page, '[data-act="select"]');
   ok(await page.locator('.grade-h').count() === 4 && (await page.locator('.grade-h').first().innerText()).includes('6年'), '6年は 6年が 先頭、3〜5年も ふくしゅうで 出る');
   const allIds = await page.evaluate(() => DATA.stages.map(s => s.id));
-  let firstIsAns = 0, firstAll = 0, mageInputs = 0;
+  let firstIsAns = 0, firstAll = 0, mageInputs = 0; const evos = [], lvs = [];
   for (const sid of allIds) {
     await page.locator(`[data-stage="${sid}"]`).click(); await page.waitForTimeout(100);
     let n = 0;
@@ -236,8 +240,13 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
     }
     const cleared = await page.locator('.ov:has-text("まほうが とけた")').count() === 1;
     ok(cleared && n === 5, `${sid}：5問 正かいで クリア`);
-    await page.locator('.ov .btn').click(); await page.waitForTimeout(80);
-    if (await page.locator('.ov:has-text("レベルアップ")').count()) await page.locator('.ov .btn').click();
+    evos.push(...await closeAfterClear(page, false)); lvs.push(await page.evaluate(() => window.__sansu.levelOf(window.__sansu.S.players[1].exp)));
+  }
+  {
+    const want = await page.evaluate(lvs => lvs.map(l => window.__sansu.evoOf(l)).filter((s, i, a) => i > 0 && s > a[i-1]).length + (window.__sansu.evoOf(lvs[0]) > 1 ? 1 : 0), lvs);
+    const names = await page.evaluate(() => DATA.heroes.mage.evo.map(n => n.replace(/\{([^|]+)\|[^}]+\}/g, '$1')));
+    ok(evos.length === want && want >= 3, `レベルが しんかの 境目を こえた ときだけ「しんか！」が 出る（${evos.length}回、さいごは Lv ${lvs[lvs.length-1]}）`);
+    ok(evos.every((t, i) => t.includes(names[i + 1].slice(-3))), `しんか後の よび名が じゅんばんどおり（${evos.map(t => (t.match(/(\S+)\s*に しんかした/) || [])[1]).join('→')}）`);
   }
   pp = await player(page);
   ok(Object.keys(pp.friends).length === 24, `なかまが 24体 ぜんぶ そろう`);
@@ -253,6 +262,11 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await page.screenshot({ path: `${SHOTS}/14_friends.png` });
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="status"]').click();
   ok(await page.locator('table.rec tr').count() === 24, 'つよさ画面に 単元ごとの 正かい率（6年は 4学年 24単元）');
+  {
+    const st = await page.evaluate(() => window.__sansu.evoOf(window.__sansu.levelOf(window.__sansu.S.players[1].exp)));
+    ok(await page.locator('.zukan .z').count() === 5 && await page.locator('.zukan .hero.locked').count() === 5 - st && await page.locator('.zukan .z.now').count() === 1, `しんかずかん：5だんかい、まだの すがたは かげ（いま ${st}だんかい）`);
+    ok(await page.locator('.zukan .z:has-text("？？？")').count() === 5 - st, 'まだの すがたの 名前は「？？？」');
+  }
   await page.screenshot({ path: `${SHOTS}/15_status.png` });
   // もう一度 遊ぶと けいけんちは 半分
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="select"]').click();
