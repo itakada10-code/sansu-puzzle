@@ -47,13 +47,14 @@ function val(s) {
   if ((m = s.match(/^(?:(\d+)億)?(?:(\d+)万)?(\d+)?$/)) && (m[1] || m[2])) return R(BigInt(m[1] || 0) * 100000000n + BigInt(m[2] || 0) * 10000n + BigInt(m[3] || 0));
   return null;
 }
-const same = (calc, s) => calc.s !== undefined ? calc.s === String(s).replace(/\s/g, '') : (val(s) && eq(val(s), calc));
+const plain = s => String(s).replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1');   // ふりがなを とった 文字
+const same = (calc, s) => calc.s !== undefined ? calc.s === plain(s).replace(/\s/g, '') : (val(s) && eq(val(s), calc));
 
 // ---------- 点検 ----------
 const ids = new Set(), perGrade = {}, manual = [];
 const rubyOK = s => !/[{}]/.test(String(s).replace(/\{[^|{}]+\|[^{}]+\}/g, '')) && !/[\[\]]/.test(String(s).replace(/\d*\[[^\[\]\/]+\/[^\[\]]+\]/g, ''));
 for (const st of DATA.stages) {
-  ok(/^g[3-6]-/.test(st.id) && +st.id[1] === st.grade, `${st.id}：ステージの id と 学年が あう`);
+  ok(/^g[1-6]-/.test(st.id) && +st.id[1] === st.grade, `${st.id}：ステージの id と 学年が あう`);
   ok(st.qs.length === 5, `${st.id}：1ステージ 5問（${st.qs.length}）`);
   ok(st.monster && st.monster.em && st.monster.name, `${st.id}：モンスターが ある`);
   perGrade[st.grade] = (perGrade[st.grade] || 0) + st.qs.length;
@@ -83,8 +84,21 @@ for (const st of DATA.stages) {
     } else manual.push(q.id);
   }
 }
-for (const g of [3, 4, 5, 6]) ok(perGrade[g] === 30, `${g}年：30問（${perGrade[g]}）`);
-ok(ids.size === 120, `合計 120問（${ids.size}）`);
+for (const g of [1, 2, 3, 4, 5, 6]) ok(perGrade[g] === 30, `${g}年：30問（${perGrade[g]}）`);
+ok(ids.size === 180, `合計 180問（${ids.size}）`);
+
+// ---------- 1・2年の 漢字（ふりがなの ない 漢字） ----------
+// 1年：漢字を 使わない（ひらがな・カタカナ・すうじ）。2年：1年で 習う 漢字（学年別漢字配当表 1年の 80字）まで
+const KANJI1 = '一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六';
+ok([...KANJI1].length === 80 && new Set(KANJI1).size === 80, '1年の 漢字の 表は 80字');
+for (const st of DATA.stages.filter(s => s.grade <= 2)) {
+  const texts = [st.unit, st.monster.name, DATA.areas[st.grade].name];
+  for (const q of st.qs) texts.push(q.q, q.ex, q.u || '', ...q.h, ...q.ch, ...Object.keys(q.w), ...Object.values(q.w));
+  const bare = texts.map(t => String(t).replace(/\{[^|{}]+\|[^{}]+\}/g, '')).join('');
+  const kanji = [...new Set(bare.match(/[\u4e00-\u9fff々]/g) || [])];
+  const over = st.grade === 1 ? kanji : kanji.filter(k => !KANJI1.includes(k));
+  ok(over.length === 0, `${st.id}：${st.grade === 1 ? 'ふりがなの ない 漢字を 使わない' : '1年の 漢字 いがいは ふりがなつき'}${over.length ? '（' + over.join('') + '）' : ''}`);
+}
 
 console.log(`問題データ：${pass} 件 OK、${fail} 件 NG`);
 bad.forEach(m => console.log('  ✘', m));

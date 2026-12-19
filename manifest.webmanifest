@@ -1,7 +1,7 @@
 {
   "name": "算数ワールド",
   "short_name": "さんすうワールド",
-  "description": "小学3〜6年の 算数を ぼうけんしながら ふくしゅうできる ゲーム",
+  "description": "小学1〜6年の 算数を ぼうけんしながら ふくしゅうできる ゲーム",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",

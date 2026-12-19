@@ -53,7 +53,7 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   const external = [], errors = [];
   const watch = p => { p.on('request', r => { if (!r.url().startsWith('http://127.0.0.1')) external.push(r.url()); }); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); };
 
-  // ===== 0. 正解の はんてい（全120問） =====
+  // ===== 0. 正解の はんてい（全180問） =====
   console.log('\n[はんてい] 全問の 正解・まちがいの はんてい');
   {
     const ctx = await browser.newContext({ serviceWorkers: 'block' }); const p = await ctx.newPage(); watch(p);
@@ -71,7 +71,7 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
       }
       return { n: Object.keys(QS).length, bad };
     });
-    ok(r.n === 120 && r.bad.length === 0, `全${r.n}問：正解は ○、まちがいの 選択肢・ちがう 数は ×、0.30 と 0.3 は 同じ あつかい${r.bad.length ? '：' + r.bad.join(' ') : ''}`);
+    ok(r.n === 180 && r.bad.length === 0, `全${r.n}問：正解は ○、まちがいの 選択肢・ちがう 数は ×、0.30 と 0.3 は 同じ あつかい${r.bad.length ? '：' + r.bad.join(' ') : ''}`);
     await ctx.close();
   }
 
@@ -80,7 +80,8 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   const phone = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
   const page = await phone.newPage(); watch(page);
   await page.goto(base); await page.waitForTimeout(300);
-  ok(await page.locator('text=算数ワールド').count() >= 1, 'タイトル画面が 出る');
+  ok((await page.locator('.logo').innerText()).includes('ワールド'), 'タイトル画面が 出る');
+  ok(await page.locator('.logo ruby').count() >= 1, 'さいしょの 画面は 1年生でも 読めるように ふりがなつき');
   await page.screenshot({ path: `${SHOTS}/01_title.png` });
   await tap(page, '[data-act="slots"]');
   ok(await page.locator('[data-slot]').count() === 3 && await page.locator('text=あたらしく はじめる').count() === 3, 'ぼうけんしゃの 枠が 3つ（名前の 入力は ない）');
@@ -97,8 +98,8 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await page.screenshot({ path: `${SHOTS}/04_home.png` });
 
   await tap(page, '[data-act="select"]');
-  ok(await page.locator('.grade-h').count() === 1, '3年は 3年の ステージだけ 出る');
-  ok(await page.locator('[data-stage]').count() === 6, '3年の ステージは 6つ');
+  ok(await page.locator('.grade-h').count() === 3 && (await page.locator('.grade-h').first().innerText()).includes('3年'), '3年は 3年が 先頭、1・2年は ふくしゅうで 出る');
+  ok(await page.locator('[data-stage]').count() === 18 && await page.locator('[data-stage^="g3-"]').count() === 6, '3年の ステージは 6つ（1・2年の ふくしゅうと あわせて 18）');
   await page.screenshot({ path: `${SHOTS}/05_select.png` });
   await tap(page, '[data-stage="g3-kake"]'); await page.waitForTimeout(200);
   ok((await sayText(page)).includes('キノコンが あらわれた'), 'モンスターが あらわれる');
@@ -220,12 +221,12 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await page.screenshot({ path: `${SHOTS}/21_clear_3stars.png` });
   await closeAfterClear(page, true);
 
-  // ===== 2. 4学年 全24ステージを 通しで クリア（ぼうけんしゃ2・6年） =====
-  console.log('\n[通しプレイ] 6年の ぼうけんしゃで 3〜6年の 全24ステージ');
+  // ===== 2. 6学年 全36ステージを 通しで クリア（ぼうけんしゃ2・6年） =====
+  console.log('\n[通しプレイ] 6年の ぼうけんしゃで 1〜6年の 全36ステージ');
   await tap(page, '[data-act="home"]'); await tap(page, '[data-act="slots"]');
   await tap(page, '[data-slot="1"]'); await tap(page, '[data-g="6"]'); await tap(page, '[data-h="mage"]'); await tap(page, '#go');
   await tap(page, '[data-act="select"]');
-  ok(await page.locator('.grade-h').count() === 4 && (await page.locator('.grade-h').first().innerText()).includes('6年'), '6年は 6年が 先頭、3〜5年も ふくしゅうで 出る');
+  ok(await page.locator('.grade-h').count() === 6 && (await page.locator('.grade-h').first().innerText()).includes('6年'), '6年は 6年が 先頭、1〜5年も ふくしゅうで 出る');
   const allIds = await page.evaluate(() => DATA.stages.map(s => s.id));
   let firstIsAns = 0, firstAll = 0, mageInputs = 0; const evos = [], lvs = [];
   for (const sid of allIds) {
@@ -249,19 +250,19 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
     ok(evos.every((t, i) => t.includes(names[i + 1].slice(-3))), `しんか後の よび名が じゅんばんどおり（${evos.map(t => (t.match(/(\S+)\s*に しんかした/) || [])[1]).join('→')}）`);
   }
   pp = await player(page);
-  ok(Object.keys(pp.friends).length === 24, `なかまが 24体 ぜんぶ そろう`);
+  ok(Object.keys(pp.friends).length === 36, `なかまが 36体 ぜんぶ そろう`);
   ok(mageInputs === 0, 'まほうつかいは はじめから 4択（入力の 画面が 出ない）');
   ok(firstIsAns / firstAll < 0.45, `選択肢の ならびは 毎回 まぜる（いちばん 上が 正解だった 割合 ${Math.round(firstIsAns / firstAll * 100)}%）`);
   // まほうつかいは 4択で 答えるので、入力の 問題は 70%、4択の 問題は 100%（ここでは 計算を テストの 中で べつに 行う）
   const expect = await page.evaluate(() => DATA.stages.reduce((s, st) => s + st.qs.reduce((t, q) => t + Math.round(DATA.reward[q.d].exp * (q.t === 'n' ? 0.7 : 1)), 0), 0));
   ok(pp.exp === expect, `けいけんちの 合計が 正しい（${pp.exp}／${expect}）`);
-  ok(Object.values(pp.stars).every(v => v === 3) && Object.keys(pp.stars).length === 24, 'まちがえずに クリアした ステージは みんな ★3');
+  ok(Object.values(pp.stars).every(v => v === 3) && Object.keys(pp.stars).length === 36, 'まちがえずに クリアした ステージは みんな ★3');
   await page.locator('[data-act="home"]').click();
   await page.locator('[data-act="friends"]').click();
   ok(await page.locator('.zk-card.unk').count() === 0, 'なかま図鑑に「？」が のこらない');
   await page.screenshot({ path: `${SHOTS}/14_friends.png` });
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="status"]').click();
-  ok(await page.locator('table.rec tr').count() === 24, 'つよさ画面に 単元ごとの 正かい率（6年は 4学年 24単元）');
+  ok(await page.locator('table.rec tr').count() === 36, 'つよさ画面に 単元ごとの 正かい率（6年は 6学年 36単元）');
   {
     const st = await page.evaluate(() => window.__sansu.evoOf(window.__sansu.levelOf(window.__sansu.S.players[1].exp)));
     ok(await page.locator('.zukan .z').count() === 5 && await page.locator('.zukan .hero.locked').count() === 5 - st && await page.locator('.zukan .z.now').count() === 1, `しんかずかん：5だんかい、まだの すがたは かげ（いま ${st}だんかい）`);
@@ -300,12 +301,12 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await page.waitForTimeout(1500);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   ok(await page.locator('.ov:has-text("おうちの人")').count() === 1, '2びょう 長おしで おうちの人メニュー');
-  ok(await page.locator('.ov table.rec tr').count() === 24, 'おうちの人メニューに 全単元の 正かい率');
+  ok(await page.locator('.ov table.rec tr').count() === 36, 'おうちの人メニューに 全単元の 正かい率');
   await page.screenshot({ path: `${SHOTS}/16_parent.png` });
   await page.locator('#force').click();
   await page.locator('[data-pg="4"]').click(); await page.locator('.ov .btn:has-text("とじる")').click();
   await page.locator('[data-act="select"]').click();
-  ok(await page.locator('.grade-h').count() === 2, '学年を 4年に すると 4年と 3年だけ 出る');
+  ok(await page.locator('.grade-h').count() === 4, '学年を 4年に すると 4年と 1〜3年だけ 出る');
   await page.locator('[data-stage="g4-wari"]').click(); await page.waitForTimeout(150);
   ok((await cur(page)).form === 'n' && await page.locator('#disp').count() === 1, 'おうちの人メニューで「さいしょは 入力」に すると、まほうつかいも 入力から');
   await page.locator('[data-act="select"]').click();
@@ -329,6 +330,51 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await page.locator('[data-act="home"]').click(); await page.locator('[data-act="slots"]').click(); await page.locator('[data-slot="0"]').click();
   pp = await player(page);
   ok(Object.keys(pp.friends).length === 2 && pp.grade === 3, 'ぼうけんしゃ1 と 2 の データは まざらない（1は 3年・なかま 2体）');
+
+  // ===== 2b. 1・2年（ふりがな・とけい） =====
+  console.log('\n[1・2年] ふりがな・とけい');
+  {
+    const ctx12 = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
+    const p1 = await ctx12.newPage(); watch(p1); await p1.goto(base);
+    const K1 = '一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六';
+    // ふりがなの ない 漢字を さがす（1年：すべて、2年：1年の 漢字 いがい）
+    const bare = async g => (await p1.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('ruby,script,style').forEach(x => x.remove()); return c.textContent; })).match(/[\u4e00-\u9fff々]/g)?.filter(k => g === 1 || !K1.includes(k)) || [];
+    await p1.locator('[data-act="slots"]').click(); await p1.locator('[data-slot="0"]').click();
+    ok(await p1.locator('[data-g]').count() === 6 && (await p1.locator('[data-g]').first().innerText()).includes('1'), '学年えらびは 1〜6年の 6つ');
+    await p1.locator('[data-g="1"]').click(); await p1.locator('#go').click();
+    const seen1 = new Set((await bare(1)));
+    await p1.locator('[data-act="select"]').click();
+    ok(await p1.locator('.grade-h').count() === 1 && await p1.locator('[data-stage]').count() === 6, '1年は 1年の 6ステージだけ');
+    (await bare(1)).forEach(k => seen1.add(k));
+    for (const sid of ['g1-kazu', 'g1-tokei']) {
+      await p1.locator(`[data-stage="${sid}"]`).click(); await p1.waitForTimeout(100);
+      if (sid === 'g1-tokei') { ok(await p1.locator('#bt svg.clk').count() === 1, '1年「とけい」の 問題で とけいの 絵が 出る'); await p1.screenshot({ path: `${SHOTS}/25_g1_clock.png` }); }
+      let n = 0;
+      while (await p1.evaluate(() => !!window.__sansu.B) && n < 8) {
+        const q = await cur(p1);
+        if (n === 0) { await wrong(p1, q, wrongOf(q), false); (await bare(1)).forEach(k => seen1.add(k)); }
+        await answerRight(p1, false); (await bare(1)).forEach(k => seen1.add(k)); n++;
+      }
+      for (let i = 0; i < 4 && await p1.locator('.ov').count(); i++) { (await bare(1)).forEach(k => seen1.add(k)); await p1.locator('.ov .btn').click(); await p1.waitForTimeout(60); }
+    }
+    for (const act of ['home', 'friends', 'home', 'status']) { await p1.locator(`[data-act="${act}"]`).click(); (await bare(1)).forEach(k => seen1.add(k)); }
+    ok(seen1.size === 0, `1年の ぼうけんしゃ：画面の 漢字に みんな ふりがなが ある${seen1.size ? '（' + [...seen1].join('') + '）' : ''}`);
+    ok((await p1.evaluate(() => DATA.helpWait[1])) === 60 && (await p1.evaluate(() => DATA.helpWait[2])) === 50, 'まほうの光：1年 60秒・2年 50秒');
+    // 2年
+    await p1.locator('[data-act="home"]').click(); await p1.locator('[data-act="slots"]').click(); await p1.locator('[data-slot="1"]').click();
+    await p1.locator('[data-g="2"]').click(); await p1.locator('#go').click(); await p1.locator('[data-act="select"]').click();
+    ok(await p1.locator('.grade-h').count() === 2, '2年は 2年と 1年（ふくしゅう）');
+    await p1.locator('[data-stage="g2-tasu"]').click(); await p1.waitForTimeout(100);
+    const q2 = await cur(p1); await wrong(p1, q2, wrongOf(q2), false);
+    const seen2 = new Set(await bare(2));
+    ok(seen2.size === 0, `2年の ぼうけんしゃ：1年で 習わない 漢字には ふりがな${seen2.size ? '（' + [...seen2].join('') + '）' : ''}`);
+    ok(!(await p1.locator('#say ruby').allInnerTexts()).some(t => /^[一十上下]/.test(t)), '2年は 1年の 漢字（一・十・上 など）には ふりがなを つけない');
+    await p1.locator('[data-act="select"]').click(); await p1.locator('[data-stage="g2-jikoku"]').click(); await p1.waitForTimeout(100);
+    ok(await p1.locator('#bt svg.clk').count() === 1 && (await p1.locator('#bt').innerHTML()).includes('<rt>じ</rt>'), '2年「時こく」：とけいの 絵と、時・分に ふりがな');
+    await p1.screenshot({ path: `${SHOTS}/26_g2_jikoku.png` });
+    // 3年の ぼうけんしゃには ふりがなを ふやさない
+    await ctx12.close();
+  }
 
   // localStorage が つかえなくても 動く
   const ctxNoLS = await browser.newContext({ ...devices['iPhone SE (3rd gen)'], serviceWorkers: 'block' });
@@ -413,7 +459,7 @@ const hearts = page => page.evaluate(() => window.__sansu.B.hearts);
   await pSW.reload(); await pSW.waitForTimeout(500);
   await ctxSW.setOffline(true);
   await pSW.reload(); await pSW.waitForTimeout(500);
-  ok(await pSW.locator('[data-act="slots"]').count() === 1 && await pSW.evaluate(() => typeof DATA === 'object' && DATA.stages.length === 24), '一度 開いたあとは、電波が なくても 開ける（問題データも）');
+  ok(await pSW.locator('[data-act="slots"]').count() === 1 && await pSW.evaluate(() => typeof DATA === 'object' && DATA.stages.length === 36), '一度 開いたあとは、電波が なくても 開ける（問題データも）');
   await ctxSW.close();
 
   await browser.close(); srv.close();

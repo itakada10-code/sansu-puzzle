@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const DATA = require('../data.js');
 const plain = s => String(s).replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1').replace(/(\d+)\[([^\]\/]+)\/([^\]]+)\]/g, '$1と$2/$3').replace(/\[([^\]\/]+)\/([^\]]+)\]/g, '$1/$2').replace(/\|/g, '｜');
 const D = { 1: '基礎', 2: '標準', 3: '応用', 4: 'ボス' };
-let md = `# 算数ワールド お題の一覧（フェーズ1：各学年30問・合計120問）\n\n` +
+let md = `# 算数ワールド お題の一覧（フェーズ1：各学年30問・合計180問）\n\n` +
   `このファイルは \`node tests/export_questions.js\` で data.js から自動で作る。直すときは data.js を直す。\n\n` +
   `- 形式：4択／入力（数字キーで入力）　- 難しさ：基礎＝けいけんち${DATA.reward[1].exp}・コイン${DATA.reward[1].coins}、標準＝${DATA.reward[2].exp}・${DATA.reward[2].coins}、応用＝${DATA.reward[3].exp}・${DATA.reward[3].coins}（応用で正解すると必殺技）\n` +
   `- 検算：✔＝式で自動検算済み、👀＝言葉で答える問題なので人が確認\n- まちがいヒント：その選択肢を選んだときに出る、よくある誤解ごとのヒント\n\n`;

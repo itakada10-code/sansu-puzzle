@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>算数ワールド</title>
 <meta name="robots" content="noindex, nofollow">  <!-- 検索エンジンに のせない（のせたいときは この行を けす） -->
-<meta name="description" content="小学3〜6年の 算数を ぼうけんしながら ふくしゅうできる ゲーム">
+<meta name="description" content="小学1〜6年の 算数を ぼうけんしながら ふくしゅうできる ゲーム">
 <!-- ホーム画面に追加したとき、全画面で開くための設定 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -111,6 +111,7 @@ h2{margin:.3em 0}
 .gear::after{content:"";position:absolute;left:0;bottom:0;height:6px;width:0;background:var(--accent)}
 .gear.pressing::after{width:100%;transition:width 2s linear}
 .grade-h{font-size:22px;margin:16px 4px 10px}
+.clk{display:block;width:4.6em;height:4.6em;margin:.1em auto .2em}
 
 /* ---------- バトル ---------- */
 .battle .topbar{min-height:70px;padding:3px 6px}
@@ -249,12 +250,23 @@ const $app = document.getElementById("app");
 const SAVE_KEY = "sansuWorld.v1";
 const COLORS = ["#ffb35c","#7cc8ff","#93df78","#f7a8c4"];
 const LOG_MAX = 3000;
+const GRADES = [1, 2, 3, 4, 5, 6];
 
 // ---------- 文字 ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // {漢字|よみ} → ルビ、[分子/分母] → たての 分数
 const rb = s => esc(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>")
-  .replace(/\[([^\[\]\/]+)\/([^\[\]]+)\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>').replace(/\n/g, "<br>");
+  .replace(/\[([^\[\]\/]+)\/([^\[\]]+)\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>')
+  .replace(/\(とけい(\d{1,2}):(\d{2})\)/g, (_, h, m) => clockSVG(+h, +m)).replace(/\n/g, "<br>");
+// (とけい8:30) → アナログどけい（みじかい はり＝黒・ながい はり＝青）
+function clockSVG(h, m){
+  const hand = (deg, len, w, c) => { const r = deg * Math.PI / 180; return `<line x1="50" y1="50" x2="${(50 + len * Math.sin(r)).toFixed(1)}" y2="${(50 - len * Math.cos(r)).toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  let t = "";
+  for (let i = 0; i < 60; i++) { const r = i * 6 * Math.PI / 180, a = i % 5 ? 43 : 40; t += `<line x1="${(50 + a * Math.sin(r)).toFixed(1)}" y1="${(50 - a * Math.cos(r)).toFixed(1)}" x2="${(50 + 46 * Math.sin(r)).toFixed(1)}" y2="${(50 - 46 * Math.cos(r)).toFixed(1)}" stroke="#4a3b2f" stroke-width="${i % 5 ? 0.8 : 1.8}"/>`; }
+  for (let n = 1; n <= 12; n++) { const r = n * 30 * Math.PI / 180; t += `<text x="${(50 + 32 * Math.sin(r)).toFixed(1)}" y="${(50 - 32 * Math.cos(r) + 4.5).toFixed(1)}" font-size="12" font-weight="bold" text-anchor="middle" fill="#2b2b3a">${n}</text>`; }
+  return `<svg class="clk" viewBox="0 0 100 100" role="img" aria-label="とけい"><circle cx="50" cy="50" r="48" fill="#fff" stroke="#4a3b2f" stroke-width="3"/>${t}`
+    + hand(((h % 12) + m / 60) * 30, 22, 6, "#2b2b3a") + hand(m * 6, 37, 3.5, "#3a6fd8") + `<circle cx="50" cy="50" r="3.5" fill="#2b2b3a"/></svg>`;
+}
 const ansHTML = (q, a) => rb(a) + (q.u ? `<span style="font-size:.8em"> ${esc(q.u)}</span>` : "");
 
 // ---------- データ ----------
@@ -445,7 +457,7 @@ function renderSlots(){
 }
 function renderNewGrade(a){
   $app.innerHTML = `<div class="screen"><div class="topbar">${back("slots")}<div class="title">なん年生？</div>${soundBtn()}</div><div class="center"><div class="cards">
-    ${[3,4,5,6].map(g => `<button class="card" data-g="${g}"><span class="em">${DATA.areas[g].em}</span><span>${g}年生<span class="meta">${rb(DATA.areas[g].name)}</span></span></button>`).join("")}
+    ${GRADES.map(g => `<button class="card" data-g="${g}"><span class="em">${DATA.areas[g].em}</span><span>${g}年生<span class="meta">${rb(DATA.areas[g].name)}</span></span></button>`).join("")}
   </div></div></div>`;
   bindCommon($app);
   $app.querySelectorAll("[data-g]").forEach(b => b.addEventListener("click", () => { SFX.tap(); go("newHero", { slot:a.slot, grade:+b.dataset.g }); }));
@@ -513,7 +525,7 @@ function bindLongPress(el, fn){
 // ---------- ステージえらび（自分の 学年 ＋ 下の 学年で ふくしゅう） ----------
 function renderSelect(){
   const p = me(); if (!p) return go("slots");
-  const grades = [p.grade, ...[6,5,4,3].filter(g => g < p.grade)];
+  const grades = [p.grade, ...GRADES.filter(g => g < p.grade).reverse()];
   let html = "";
   for (const g of grades) {
     html += `<h2 class="grade-h">${DATA.areas[g].em} ${g}年 ${rb(DATA.areas[g].name)}${g < p.grade ? "（ふくしゅう）" : ""}</h2><div class="cards">`;
@@ -822,7 +834,7 @@ addEventListener("resize", () => { if (screen === "battle") { layoutBattle(); fi
 function renderFriends(){
   const p = me(); if (!p) return go("slots");
   let html = "";
-  for (const g of [3,4,5,6]) {
+  for (const g of GRADES) {
     html += `<h2 class="grade-h">${DATA.areas[g].em} ${rb(DATA.areas[g].name)}</h2><div class="zk">`;
     for (const st of DATA.stages.filter(s => s.grade === g))
       html += p.friends[st.id] ? `<button class="zk-card" data-f="${st.id}"><span class="em">${st.monster.em}</span><span>${esc(st.monster.name)}</span></button>` : `<div class="zk-card unk"><span class="em">？</span><span>？？？</span></div>`;
@@ -852,7 +864,7 @@ function renderStatus(){
     <div class="zukan">${DATA.evoLv.map((l, i) => { const st = i + 1, got = evoOf(lv) >= st; return `<div class="z ${evoOf(lv) === st ? "now" : ""}">${heroHTML(p, Math.min(16, Math.max(10, innerWidth / 40)), st, got ? "" : "locked")}<span>${got ? rb(evoName(p.hero, st)) : "？？？"}</span><small>Lv ${l}〜</small></div>`; }).join("")}</div>
     <p style="text-align:center;font-size:14px;color:var(--sub);margin:0 0 8px">レベルが 上がると すがたが かわるよ（つよさは レベルで 上がる）</p>
     <h2 class="grade-h">📒 1回目で 正かいした わりあい</h2>
-    <table class="rec">${unitRows(p, [p.grade, ...[3,4,5].filter(g => g < p.grade)])}</table>
+    <table class="rec">${unitRows(p, [p.grade, ...GRADES.filter(g => g < p.grade).reverse()])}</table>
   </div></div>`;
   bindCommon($app);
 }
@@ -874,13 +886,13 @@ function openParent(){
   const p = me();
   const ov = showOverlay(`<div class="parent"><h2>おうちの人メニュー</h2>
     <h3>ぼうけんしゃ ${S.cur+1} の 学年</h3>
-    <div class="opt">${[3,4,5,6].map(g => `<button class="btn ${p.grade===g?"on":""}" data-pg="${g}">${g}年</button>`).join("")}</div>
+    <div class="opt">${GRADES.map(g => `<button class="btn ${p.grade===g?"on":""}" data-pg="${g}">${g}年</button>`).join("")}</div>
     <p style="font-size:14px;color:var(--sub)">その学年と、下の学年（ふくしゅう）のステージが表示されます。</p>
     <h3>問題の 出し方</h3>
     <div class="opt"><button class="btn ${p.forceInput ? "on" : ""}" id="force">✏️ さいしょは 入力で 出す（まほうつかいも）</button></div>
     <p style="font-size:14px;color:var(--sub)">まほうつかいは ふだん はじめから4択です。オンに すると、数字で答える問題は 入力から はじまります（考えると「まほうの光」で4択・2択に できます）。</p>
     <h3>単元ごとの 1回目の正解率</h3>
-    <table class="rec">${unitRows(p, [3,4,5,6])}</table>
+    <table class="rec">${unitRows(p, GRADES)}</table>
     <p style="font-size:14px;color:var(--sub)">回答の記録はこの端末の中だけに保存され、外部には送信しません。</p>
     <h3>データ</h3>
     <div class="opt"><button class="btn" id="del-me">🗑️ ぼうけんしゃ ${S.cur+1} を けす</button></div></div>`, [["とじる","primary",() => go(screen === "battle" ? "select" : screen === "home" ? "home" : screen)]]);
@@ -890,6 +902,55 @@ function openParent(){
     showOverlay(`<h2>ぼうけんしゃ ${S.cur+1} を けしますか？</h2><p>レベル・なかま・記録が きえます。もとに もどせません。</p>`, [["けす","primary",() => { S.players[S.cur] = null; S.cur = null; save(); go("slots"); }],["やめる","",() => openParent()]]);
   });
 }
+
+// ---------- ふりがな（1・2年の ぼうけんしゃ と、さいしょの 画面では、画面の 漢字に ふりがなを つける） ----------
+// [ことば（漢字＋おくりがな）, 漢字の よみ]。長い ことばから 先に さがす
+const FURI = [
+  ["正解率","せいかいりつ"],["正解","せいかい"],["正確","せいかく"],["正","せい"],["入力","にゅうりょく"],["択","たく"],["反撃","はんげき"],["一度","いちど"],
+  ["年生","ねんせい"],["学年","がくねん"],["年","ねん"],["答","こた"],["考","かんが"],["時間","じかん"],["問題","もんだい"],["問","もん"],
+  ["出る","で"],["出て","で"],["出た","で"],["出ま","で"],["出す","だ"],["出し","だ"],["出","で"],["光","ひかり"],["回目","かいめ"],["回答","かいとう"],["回","かい"],
+  ["算数","さんすう"],["数字","すうじ"],["数","かず"],["王国","おうこく"],["力","ちから"],["長","なが"],["会","あ"],["形","かたち"],["記録","きろく"],
+  ["上が","あ"],["上","うえ"],["下","した"],["表示","ひょうじ"],["方","かた"],["単元","たんげん"],["端末","たんまつ"],["中","なか"],["保存","ほぞん"],
+  ["外部","がいぶ"],["送信","そうしん"],["見","み"],["文字","もじ"],["戦","たたか"],["強","つよ"],["森","もり"],["大地","だいち"],["黄金","おうごん"],
+  ["天空","てんくう"],["必殺技","ひっさつわざ"],["村","むら"],["人","ひと"],["国","くに"],["今日","きょう"],["最後","さいご"],["次","つぎ"],["本","ほん"],
+  ["一","いち"],["十","じゅう"],["百","ひゃく"],["小","ちい"],["大","おお"],["入","はい"],["分","ぶん"],["何","なに"],["休","やす"],["全部","ぜんぶ"],
+];
+FURI.sort((a, b) => b[0].length - a[0].length);
+const FURI_MAP = Object.fromEntries(FURI);
+// 2年は 1年で 習った 漢字（80字）には つけない（問題データと 同じ きまり）
+const KANJI1 = "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六";
+const furiRE = words => new RegExp("(\\d\\s*)?(" + words.map(f => f[0]).join("|") + ")", "g");
+const FURI_RE1 = furiRE(FURI), FURI_RE2 = furiRE(FURI.filter(f => [...f[0].match(/^[\u4e00-\u9fff々]+/)[0]].some(k => !KANJI1.includes(k))));
+let FURI_RE = FURI_RE1;
+const FURI_SKIP = "ruby,rt,script,style,svg,#disp,.nofuri";
+function furiWanted(){
+  let g = 9;
+  if (screen === "title" || screen === "slots" || screen === "newGrade") g = 1;
+  else if (screen === "newHero") g = arg && arg.grade || 9;
+  else if (me()) g = me().grade;
+  FURI_RE = g === 2 ? FURI_RE2 : FURI_RE1;
+  return g <= 2;
+}
+function furiText(t){
+  const s = t.nodeValue; FURI_RE.lastIndex = 0; if (!FURI_RE.test(s)) return;
+  FURI_RE.lastIndex = 0; const frag = document.createDocumentFragment(); let last = 0, m;
+  while ((m = FURI_RE.exec(s))) {
+    const pre = m[1] || "", word = m[2], k = word.match(/^[\u4e00-\u9fff々]+/)[0];
+    const yomi = word === "人" && pre ? "にん" : FURI_MAP[word];
+    frag.append(s.slice(last, m.index) + pre);
+    const r = document.createElement("ruby"); r.append(k); const rt = document.createElement("rt"); rt.textContent = yomi; r.append(rt);
+    frag.append(r, word.slice(k.length)); last = m.index + m[0].length;
+  }
+  frag.append(s.slice(last)); t.replaceWith(frag);
+}
+function furi(root){
+  if (!furiWanted()) return;
+  if (root.nodeType === 3) { if (!(root.parentElement && root.parentElement.closest(FURI_SKIP))) furiText(root); return; }
+  if (root.nodeType !== 1 || root.closest(FURI_SKIP)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest(FURI_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const list = []; while (w.nextNode()) list.push(w.currentNode); list.forEach(furiText);
+}
+new MutationObserver(ms => { if (furiWanted()) for (const m of ms) m.addedNodes.forEach(furi); }).observe(document.body, { childList: true, subtree: true });
 
 // ---------- はじめる ----------
 document.addEventListener("gesturestart", e => e.preventDefault());
